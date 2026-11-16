@@ -95,6 +95,24 @@ TEST(MenuSize, WidthIsTwoHundredForty) {
     EXPECT_DOUBLE_EQ(ttk::Menu::WIDTH, 240.0);
 }
 
+TEST(MenuShown, ErasedMenuLeavesNothingBehind) {
+    tests::Canvas canvas;
+
+    canvas.frame();
+
+    const std::vector<std::uint32_t> before = canvas.pixels();
+    ttk::Widget *popups = canvas.root().layer(ttk::Root::POPUPS);
+    ttk::Widget *menu = popups->add(std::make_unique<ttk::Menu>(rows(), [](int) {}));
+
+    menu->place(placed(), tests::fonts());
+    menu->invalidate();
+    canvas.frame();
+    popups->erase(menu);
+    canvas.frame();
+
+    EXPECT_EQ(canvas.pixels(), before) << "the menu was left on screen once taken down";
+}
+
 class Picking : public ::testing::Test {
 protected:
     std::vector<int> fired;

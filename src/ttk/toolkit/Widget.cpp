@@ -53,6 +53,11 @@ void Widget::clear() {
 
     if (root != nullptr) {
         for (const Ptr &child : _children) {
+            // What it drew is repainted, since nothing else asks for that area again.
+            if (child->visible()) {
+                child->invalidate();
+            }
+
             root->forget(child.get());
         }
     }
@@ -68,6 +73,10 @@ void Widget::erase(const Widget *child) {
     }
 
     if (_root != nullptr) {
+        if ((*found)->visible()) {
+            (*found)->invalidate();
+        }
+
         _root->forget(found->get());
     }
 
