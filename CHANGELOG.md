@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.14.3 - 2026-11-16
+
+### Changed
+
+- Text is drawn from cached masks cut to the rows its ink covers. A face reserves room below the
+  baseline for its deepest glyph rather than its tallest, so `Typeface::bleed` is smaller too
+- `Painter::round` fills the straight middle of a rounded rectangle as a plain rectangle and
+  rasterises only the corners, as `Painter::outline` already did
+- The text run caches keep each hash beside its entry, so a lookup no longer hashes again the runs
+  it passes over
+- Rounding on the paint path no longer calls into the C library
+- A `TextEdit` repaints only the rows an edit or a caret move changes. Its undo history drops the
+  oldest change without moving the rest
+- The benchmark suite has a session that drives a whole window: the pointer, the wheel, keys,
+  popups, dialogs, notices, tips, a card drag and a resize. Each one reports the pixels a frame
+  repainted
+
+### Fixed
+
+- A scroll under an empty dialog, notice or tip layer moves the pixels on screen. The empty layers
+  covered the window, so every scroll repainted all of it
+- A widget erased from the tree has its area repainted. A closed menu stayed on screen until
+  something else painted over it
+
 ## 1.14.2 - 2026-11-14
 
 ### Fixed
