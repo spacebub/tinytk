@@ -47,6 +47,22 @@ TEST_F(Stack, EmptyStackIsUncoveredWithNoTop) {
     EXPECT_EQ(layer->top(), nullptr);
 }
 
+TEST_F(Stack, DrawsNothingWhileEmpty) {
+    EXPECT_EQ(layer->drawn().w, 0.0) << "an empty layer would stop every scroll under it moving pixels";
+    EXPECT_EQ(layer->drawn().h, 0.0);
+}
+
+TEST_F(Stack, DrawsItsWholeBoxWhileADialogIsShown) {
+    show();
+
+    EXPECT_EQ(layer->drawn().w, layer->box().w);
+    EXPECT_EQ(layer->drawn().h, layer->box().h);
+
+    layer->dismiss();
+
+    EXPECT_EQ(layer->drawn().w, 0.0);
+}
+
 TEST_F(Stack, ShowPutsTheDialogOnTopAndReturnsIt) {
     auto made = std::make_unique<Probe>();
     const Probe *raw = made.get();

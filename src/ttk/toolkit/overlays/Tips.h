@@ -38,6 +38,9 @@ public:
     //! until the delay ends while a tip is waiting.
     bool advance(double now) override;
 
+    //! Returns the frame of the tip, empty while none is shown, so a scroll under the layer can still move pixels.
+    [[nodiscard]] BLRect drawn() const override { return _frame; }
+
     //! Returns null, so the pointer always passes through the tip.
     Widget *at(double /*x*/, double /*y*/) override { return nullptr; }
 

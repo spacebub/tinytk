@@ -40,6 +40,9 @@ public:
     //! and from the bottom of the title bar.
     void arrange(Typeface &type) override;
 
+    //! Returns an empty box while no toast is shown, so a scroll under the layer can still move pixels.
+    [[nodiscard]] BLRect drawn() const override { return children().empty() ? BLRect{} : _box; }
+
 private:
     std::function<void(int)> _dismissed;
 

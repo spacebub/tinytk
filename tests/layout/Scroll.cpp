@@ -16,9 +16,13 @@
 
 #include "Blocks.h"
 #include "support/Canvas.h"
+#include "ttk/dialogs/DialogLayer.h"
 #include "ttk/draw/Theme.h"
+#include "ttk/notices/Notice.h"
+#include "ttk/notices/Toasts.h"
 #include "ttk/toolkit/layout/Box.h"
 #include "ttk/toolkit/layout/Scroll.h"
+#include "ttk/toolkit/overlays/Tips.h"
 
 namespace {
 using tests::Block;
@@ -1038,6 +1042,31 @@ TEST(Scroll, HiddenOverlayAllowsTheShift) {
     mounted.scroll->scroll_to(30.0);
 
     EXPECT_EQ(canvas.root().take_shifts().size(), 1U);
+}
+
+TEST(Scroll, EmptyStandardLayersAllowTheShift) {
+    tests::Canvas canvas;
+    const Mounted mounted = page(canvas, 1200.0);
+
+    canvas.root().layer(ttk::Root::DIALOGS)->append(std::make_unique<ttk::DialogLayer>());
+    auto *toasts = canvas.root().layer(ttk::Root::NOTICES)->append(std::make_unique<ttk::Toasts>([](int) {}));
+    canvas.root().layer(ttk::Root::TIPS)->append(std::make_unique<ttk::Tips>());
+    canvas.root().relayout();
+    canvas.frame();
+    mounted.scroll->scroll_to(30.0);
+
+    EXPECT_EQ(canvas.root().take_shifts().size(), 1U) << "layers with nothing up refused the shift";
+
+    toasts->set_messages(
+            {ttk::Notice{.id = 1, .severity = ttk::Severity::Info, .title = {}, .body = "Saved", .duration = 0}});
+    canvas.frame();
+    mounted.scroll->scroll_to(50.0);
+
+    EXPECT_TRUE(canvas.root().take_shifts().empty()) << "pixels under a toast were moved";
+
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.matches_full());
 }
 
 TEST(Scroll, ShortContentNeverShifts) {

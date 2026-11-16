@@ -59,6 +59,9 @@ public:
     //! Draws the dialogs from the bottom of the stack up, the covered ones included.
     void paint(const Painter &painter) override;
 
+    //! Returns an empty box while no dialog is shown, so a scroll under the layer can still move pixels.
+    [[nodiscard]] BLRect drawn() const override { return covered() ? _box : BLRect{}; }
+
 private:
     [[nodiscard]] bool drawn_here(const Widget *child) const;
 

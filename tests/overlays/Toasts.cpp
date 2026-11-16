@@ -110,6 +110,18 @@ TEST_F(Stacked, StartsEmpty) {
     EXPECT_TRUE(toasts->children().empty());
 }
 
+TEST_F(Stacked, DrawsNothingWhileEmpty) {
+    EXPECT_EQ(toasts->drawn().w, 0.0) << "an empty layer would stop every scroll under it moving pixels";
+    EXPECT_EQ(toasts->drawn().h, 0.0);
+}
+
+TEST_F(Stacked, DrawsItsWholeBoxWhileAToastIsShown) {
+    posted();
+
+    EXPECT_EQ(toasts->drawn().w, toasts->box().w);
+    EXPECT_EQ(toasts->drawn().h, toasts->box().h);
+}
+
 TEST_F(Stacked, AddsAToastForEachNoticeInOrder) {
     notifier.info("one");
     notifier.warning("two");

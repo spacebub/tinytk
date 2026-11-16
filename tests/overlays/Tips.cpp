@@ -6,6 +6,7 @@
  * Authors:
  *	spacebub <spacebubs@proton.me>
  */
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -73,6 +74,28 @@ protected:
 
     [[nodiscard]] bool clear() const { return canvas.pixels() == blank; }
 };
+
+TEST_F(Tip, DrawsNothingWhileNoTipIsUp) {
+    const BLRect drawn = tips->drawn();
+
+    EXPECT_EQ(drawn.w, 0.0) << "an idle tip layer would stop every scroll under it moving pixels";
+    EXPECT_EQ(drawn.h, 0.0);
+}
+
+TEST_F(Tip, DrawsOnlyItsFrameOnceUp) {
+    raise(SAID);
+
+    const BLRect drawn = tips->drawn();
+    const BLRectI painted = ink();
+
+    EXPECT_GT(drawn.w, 0.0);
+    EXPECT_LT(drawn.w, canvas.width());
+    // Damage covers every pixel the frame touches, so the frame is compared out to whole pixels.
+    EXPECT_LE(std::floor(drawn.x), painted.x);
+    EXPECT_LE(std::floor(drawn.y), painted.y);
+    EXPECT_GE(std::ceil(drawn.x + drawn.w), painted.x + painted.w);
+    EXPECT_GE(std::ceil(drawn.y + drawn.h), painted.y + painted.h);
+}
 
 TEST_F(Tip, NothingIsDrawnBeforeTheDelay) {
     point(SAID, 0.0);
