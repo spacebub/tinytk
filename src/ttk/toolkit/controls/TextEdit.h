@@ -11,6 +11,7 @@
 
 
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -355,6 +356,9 @@ private:
 
     void span(size_t &from, size_t &to) const;
     void invalidate_caret() const;
+    void invalidate_rows(size_t first, size_t last) const;
+    void invalidate_spans(size_t from, size_t to, size_t nextFrom, size_t nextTo) const;
+    void invalidate_bars() const;
 
     void move_to(size_t offset, bool selecting, bool keepGoal = false);
     void keep_caret();
@@ -368,8 +372,10 @@ private:
     void ink_row(size_t row, size_t base, size_t lineStart);
 
     void remember(size_t from, size_t to, const std::string &with, bool typing);
-    void restore(std::vector<Edit> &from, std::vector<Edit> &to);
+    void restore(std::deque<Edit> &from, std::deque<Edit> &to);
     void replace(size_t from, size_t to, const std::string &with, bool typing = false);
+    void splice(size_t from, size_t gone, const std::string &with);
+    void reselect(size_t anchor, size_t caret);
     void put(const std::string &what, bool typing = false);
 
     void show_settings();
@@ -404,9 +410,11 @@ private:
     double _charWidth = 0.0;
     double _lineHeight = 0.0;
     double _fontHeight = 0.0;
+    // How far ink reaches past a row, as paint() culls rows by it.
+    double _bleed = 0.0;
 
-    std::vector<Edit> _undo;
-    std::vector<Edit> _redo;
+    std::deque<Edit> _undo;
+    std::deque<Edit> _redo;
 
     // A run of typing is one step back, until the caret moves some other way.
     bool _typing = false;

@@ -52,6 +52,78 @@ std::string numbered_lines(const int count) {
     return out;
 }
 
+// Lines of numbers with a few far wider than the view, so moving along them scrolls sideways.
+std::string ragged_lines(const int count) {
+    std::string out;
+
+    for (int line = 0; line < count; ++line) {
+        out += "line " + std::to_string(line) + (line % 7 == 3 ? " " + std::string(140, 'w') : std::string());
+
+        if (line + 1 < count) {
+            out += '\n';
+        }
+    }
+
+    return out;
+}
+
+// Typing, joining and splitting lines, selecting, undoing and scrolling, a frame after each. Every frame repaints
+// only what it damaged, and the window must still read the same as a fresh repaint of it.
+void edit_and_compare(tests::Canvas &canvas, ttk::TextEdit *edit, const std::string &mode) {
+    canvas.root().focus(edit);
+    canvas.frame();
+
+    const std::vector<ttk::Key> keys = {
+            controls::key(Code::Down),
+            controls::key(Code::Down),
+            controls::key(Code::End),
+            controls::key(Code::Return),
+            controls::key(Code::Backspace),
+            controls::key(Code::Backspace),
+            controls::key(Code::Left, false, true),
+            controls::key(Code::Left, false, true),
+            controls::key(Code::Up, false, true),
+            controls::key(Code::Delete),
+            controls::key('z', true),
+            controls::key('z', true, true),
+            controls::key(Code::Home),
+            controls::key(Code::Down, false, true),
+            controls::key(Code::Return),
+            controls::key(Code::PageDown),
+            controls::key(Code::End),
+            controls::key(Code::Backspace),
+            controls::key(Code::Home),
+            controls::key(Code::Up),
+            controls::key(Code::Delete),
+            controls::key('z', true),
+    };
+
+    int step = 0;
+
+    for (const ttk::Key &pressed : keys) {
+        edit->key(pressed);
+        canvas.frame();
+
+        EXPECT_TRUE(canvas.nearly_matches_full()) << mode << ": key " << step;
+
+        if (step % 3 == 0) {
+            edit->wrote(step % 2 == 0 ? "ab" : "x\ny");
+            canvas.frame();
+
+            EXPECT_TRUE(canvas.nearly_matches_full()) << mode << ": typed after key " << step;
+        }
+
+        ++step;
+    }
+
+    edit->wheel(-1.0, ttk::Pointer{.x = 100.0, .y = 100.0});
+    canvas.frame();
+    edit->wrote("after the wheel");
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.nearly_matches_full()) << mode << ": typed after the wheel";
+}
+
 class TextEditTest : public controls::Painted {
 protected:
     tests::Canvas canvas;
@@ -1856,6 +1928,128 @@ TEST_F(TextEditTest, ThumbMovesToTheBottomWithTheScroll) {
     EXPECT_NE(canvas.at(x, bottom), field);
 }
 
+TEST_F(TextEditTest, EditingRepaintsMatchAFullOne) {
+    edit_and_compare(canvas, make(ragged_lines(40)), "plain");
+    edit_and_compare(canvas, make(ragged_lines(40))->numbered(), "numbered");
+    edit_and_compare(canvas, make(ragged_lines(40))->wrapped(), "wrapped");
+    edit_and_compare(canvas, make(ragged_lines(40))->numbered()->wrapped(), "numbered and wrapped");
+    edit_and_compare(canvas, make(ragged_lines(97))->numbered(), "numbered past a hundred lines");
+}
+
+TEST_F(TextEditTest, LeavingAWrappedRowRepaintsTheNumberOfItsLine) {
+    ttk::TextEdit *edit = make("short\n" + std::string(140, 'w') + "\nshort");
+
+    edit->numbered()->wrapped();
+    canvas.root().focus(edit);
+    canvas.frame();
+    edit->key(controls::key(Code::Down));
+    edit->key(controls::key(Code::End));
+    canvas.frame();
+    edit->key(controls::key(Code::Down));
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.matches_full()) << "the number of the line left kept its current shade";
+}
+
+TEST_F(TextEditTest, GoingToALineOutOfViewRepaintsTheView) {
+    ttk::TextEdit *edit = focused(numbered_lines(80));
+
+    edit->numbered();
+    canvas.frame();
+    edit->go_to(50);
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.nearly_matches_full()) << "the view scrolled without being repainted";
+}
+
+TEST_F(TextEditTest, SelectingElsewhereDropsTheOldSelection) {
+    ttk::TextEdit *edit = focused(numbered_lines(8));
+
+    edit->numbered();
+    canvas.frame();
+    edit->select(0, 3);
+    canvas.frame();
+    edit->select(20, 23);
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.nearly_matches_full()) << "the first selection was left highlighted";
+
+    edit->go_to(6);
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.nearly_matches_full()) << "the gutter kept the old current line";
+}
+
+TEST_F(TextEditTest, ShiftDoubleClickDropsTheExtendedSelection) {
+    ttk::TextEdit *edit = focused(numbered_lines(8));
+
+    canvas.root().set_now(10.0);
+    press_cell(edit, 0, 1);
+    canvas.frame();
+    canvas.root().set_now(20.0);
+    press_cell(edit, 5, 1, 0.0, true);
+    canvas.frame();
+    canvas.root().set_now(20.1);
+    press_cell(edit, 5, 1, 0.0, true);
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.nearly_matches_full()) << "rows the word selection left kept their highlight";
+}
+
+TEST_F(TextEditTest, JoiningLinesAtTheSameRowCountRenumbersTheLinesBelow) {
+    ttk::TextEdit *edit = make("", fitting(40.0));
+
+    edit->set_text(std::string(30, 'a') + "\n" + std::string(30, 'b') + "\nccc\nddd\neee");
+    edit->numbered()->wrapped();
+    canvas.root().focus(edit);
+    canvas.frame();
+    edit->key(controls::key(Code::End));
+    canvas.frame();
+    edit->key(controls::key(Code::Delete));
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.nearly_matches_full()) << "the lines below kept their old numbers";
+}
+
+TEST_F(TextEditTest, SplittingAWrappedLineAtItsBreakRenumbersTheLinesBelow) {
+    ttk::TextEdit *edit = make("", fitting(40.0));
+
+    edit->set_text(std::string(30, 'a') + std::string(30, 'b') + "\nccc\nddd\neee");
+    edit->numbered()->wrapped();
+    canvas.root().focus(edit);
+    canvas.frame();
+
+    for (int at = 0; at < 30; ++at) {
+        edit->key(controls::key(Code::Right));
+    }
+
+    canvas.frame();
+    edit->key(controls::key(Code::Return));
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.nearly_matches_full()) << "the lines below kept their old numbers";
+}
+
+TEST_F(TextEditTest, EmptyingAndRefillingRepaintsMatchAFullOne) {
+    ttk::TextEdit *edit = make("ab");
+
+    edit->placeholder("Nothing here");
+    canvas.root().focus(edit);
+    canvas.frame();
+
+    for (int at = 0; at < 2; ++at) {
+        edit->key(controls::key(Code::Backspace));
+        canvas.frame();
+
+        EXPECT_TRUE(canvas.matches_full()) << "backspace " << at;
+    }
+
+    edit->wrote("c");
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.matches_full());
+}
+
 TEST_F(TextEditTest, ScrollingRepaintsMatchAFullOne) {
     ttk::TextEdit *edit = focused(numbered_lines(60));
 
@@ -2013,6 +2207,21 @@ protected:
         return found;
     }
 };
+
+TEST_F(DecoratedTest, EditingRepaintsMatchAFullOne) {
+    ttk::TextEdit *edit = make(ragged_lines(40));
+
+    decorator.runs = {Ink{.from = 0, .to = 4, .tone = RED}};
+    decorator.inkedLine = 2;
+    decorator.washed = 4;
+    decorator.markFrom = 3;
+    decorator.markTo = 5;
+    edit->numbered()->decorate(&decorator);
+    canvas.full();
+
+    edit_and_compare(canvas, edit, "decorated");
+    edit->decorate(nullptr);
+}
 
 TEST_F(DecoratedTest, InksColourTheirColumnsPastATab) {
     ttk::TextEdit *edit = make("ab\tcd ef");

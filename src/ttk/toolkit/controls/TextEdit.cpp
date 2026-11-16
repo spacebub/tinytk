@@ -170,7 +170,9 @@ void TextEdit::select(const size_t anchor, const size_t caret) {
         _centrePending = true;
     }
 
+    // The selection and the view were moved above, so move_to() cannot tell what they were.
     move_to(_caret, true);
+    invalidate();
 }
 
 void TextEdit::go_to(const size_t line) {
@@ -236,6 +238,7 @@ void TextEdit::measure(Typeface &type) {
     _charWidth = type.width(font, "0000000000") / 10.0;
     _fontHeight = type.line_height(font);
     _lineHeight = std::ceil(_fontHeight + 4.0);
+    _bleed = std::max(0.0, Typeface::bleed(font) - ((_lineHeight - _fontHeight) / 2.0));
 }
 
 void TextEdit::reindex() {
@@ -658,6 +661,11 @@ void TextEdit::span(size_t &from, size_t &to) const {
 }
 
 void TextEdit::move_to(const size_t offset, const bool selecting, const bool keepGoal) {
+    const size_t wasFrom = std::min({_caret, _anchor, _text.size()});
+    const size_t wasTo = std::min(std::max(_caret, _anchor), _text.size());
+    const double wasX = _scrollX;
+    const double wasY = _scrollY;
+
     _caret = std::min(offset, _text.size());
 
     if (!selecting) {
@@ -673,7 +681,13 @@ void TextEdit::move_to(const size_t offset, const bool selecting, const bool kee
     _blinked = now();
 
     keep_caret();
-    invalidate();
+
+    if (_scrollX != wasX || _scrollY != wasY) {
+        invalidate();
+    } else {
+        invalidate_spans(wasFrom, wasTo, std::min(_caret, _anchor), std::max(_caret, _anchor));
+    }
+
     tell_moved();
 }
 
@@ -773,11 +787,11 @@ void TextEdit::remember(const size_t from, const size_t to, const std::string &w
     _redo.clear();
 
     if (_undo.size() > UNDO_LIMIT) {
-        _undo.erase(_undo.begin());
+        _undo.pop_front();
     }
 }
 
-void TextEdit::restore(std::vector<Edit> &from, std::vector<Edit> &to) {
+void TextEdit::restore(std::deque<Edit> &from, std::deque<Edit> &to) {
     if (_readOnly || from.empty()) {
         return;
     }
@@ -786,9 +800,7 @@ void TextEdit::restore(std::vector<Edit> &from, std::vector<Edit> &to) {
     from.pop_back();
 
     // What came goes and what went comes back, and the same again the other way.
-    _text.replace(back.at, back.came.size(), back.gone);
-    reindex(back.at, back.came.size(), back.gone.size());
-    touched(back.at);
+    splice(back.at, back.came.size(), back.gone);
 
     const size_t caret = back.caret;
     const size_t anchor = back.anchor;
@@ -798,8 +810,10 @@ void TextEdit::restore(std::vector<Edit> &from, std::vector<Edit> &to) {
     std::swap(back.gone, back.came);
     to.push_back(std::move(back));
 
+    // The selection comes back from wherever it was, so its old rows are not known here.
     _anchor = anchor;
     move_to(caret, true);
+    invalidate();
 
     if (_edited) {
         _edited(_text);
@@ -812,10 +826,7 @@ void TextEdit::replace(const size_t from, const size_t to, const std::string &wi
     }
 
     remember(from, to, with, typing);
-
-    _text.replace(from, to - from, with);
-    reindex(from, to - from, with.size());
-    touched(from);
+    splice(from, to - from, with);
 
     const bool keepTyping = _typing;
 
@@ -825,6 +836,45 @@ void TextEdit::replace(const size_t from, const size_t to, const std::string &wi
     if (_edited) {
         _edited(_text);
     }
+}
+
+void TextEdit::splice(const size_t from, const size_t gone, const std::string &with) {
+    const size_t rows = row_count();
+    const size_t lines = line_count();
+    const double gutter = gutter_width();
+    const double across = farthest_x();
+    const bool wasEmpty = _text.empty();
+
+    _text.replace(from, gone, with);
+    reindex(from, gone, with.size());
+    touched(from);
+
+    // The placeholder comes or goes, or every row moves sideways with the gutter.
+    if (wasEmpty || _text.empty() || gutter_width() != gutter) {
+        invalidate();
+
+        return;
+    }
+
+    // When rows moved, every row below the change is repainted, and so when the numbers in the gutter did. A
+    // decorator gets the same, since the colours of a line can follow from the lines above it.
+    const size_t top = row_of(_starts[line_of(from)]);
+    const bool shifted = row_count() != rows || (_numbered && line_count() != lines) || _decorator != nullptr;
+
+    invalidate_rows(top, shifted ? std::max(rows, row_count()) : row_of(line_end(line_of(from + with.size()))));
+
+    if (shifted || farthest_x() != across) {
+        invalidate_bars();
+    }
+}
+
+void TextEdit::reselect(const size_t anchor, const size_t caret) {
+    const size_t wasFrom = std::min(_caret, _anchor);
+    const size_t wasTo = std::max(_caret, _anchor);
+
+    _anchor = anchor;
+    move_to(caret, true);
+    invalidate_spans(wasFrom, wasTo, std::min(_caret, _anchor), std::max(_caret, _anchor));
 }
 
 void TextEdit::put(const std::string &what, const bool typing) {
@@ -1202,13 +1252,11 @@ bool TextEdit::press(const Pointer &at) {
             end = after(end);
         }
 
-        _anchor = start;
-        move_to(end, true);
+        reselect(start, end);
     } else if (_clicks == 3) {
         const size_t line = line_of(offset);
 
-        _anchor = _starts[line];
-        move_to(line + 1 < line_count() ? _starts[line + 1] : _text.size(), true);
+        reselect(_starts[line], line + 1 < line_count() ? _starts[line + 1] : _text.size());
     } else {
         move_to(offset, at.shift);
     }
@@ -1460,6 +1508,42 @@ BLRect TextEdit::caret_box(const size_t row, const double left) const {
     const double y = view_top() + (static_cast<double>(row) * _lineHeight) - _scrollY;
 
     return BLRect{x, y + 2.0, 1.5, _lineHeight - 4.0};
+}
+
+void TextEdit::invalidate_rows(const size_t first, const size_t last) const {
+    if (root() == nullptr || _lineHeight <= 0.0) {
+        invalidate();
+
+        return;
+    }
+
+    const double top = view_top() + (static_cast<double>(first) * _lineHeight) - _scrollY - _bleed;
+    const double tall = (static_cast<double>(last - first + 1) * _lineHeight) + (_bleed * 2.0);
+
+    invalidate(BLRect{_box.x, top, _box.w, tall}, _box);
+}
+
+// From the first row of its line, which carries the number the gutter marks for the caret. Spans that touch
+// go as one band.
+void TextEdit::invalidate_spans(const size_t from, const size_t to, const size_t nextFrom, const size_t nextTo) const {
+    const size_t first = row_of(_starts[line_of(from)]);
+    const size_t last = row_of(to);
+    const size_t nextFirst = row_of(_starts[line_of(nextFrom)]);
+    const size_t nextLast = row_of(nextTo);
+
+    if (std::max(first, nextFirst) <= std::min(last, nextLast) + 1) {
+        invalidate_rows(std::min(first, nextFirst), std::max(last, nextLast));
+
+        return;
+    }
+
+    invalidate_rows(first, last);
+    invalidate_rows(nextFirst, nextLast);
+}
+
+void TextEdit::invalidate_bars() const {
+    invalidate(BLRect{_box.x + _box.w - Theme::lane, _box.y, Theme::lane, _box.h}, _box);
+    invalidate(BLRect{_box.x, _box.y + _box.h - Theme::lane, _box.w, Theme::lane}, _box);
 }
 
 void TextEdit::invalidate_caret() const {
