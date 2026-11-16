@@ -16,6 +16,7 @@
 #include "ttk/draw/Typeface.h"
 #include "ttk/toolkit/Painter.h"
 #include "ttk/util/Cache.h"
+#include "ttk/util/Round.h"
 
 namespace ttk {
 namespace {
@@ -38,7 +39,7 @@ const std::vector<Fold> &fold_spans(Typeface &type, const BLFont &font, const st
     auto [held, fresh] = Cache::run_entry(folds,
                                           Cache::RunView{
                                                   .font = reinterpret_cast<std::uintptr_t>(&font),
-                                                  .at = std::lround(room * 4.0),
+                                                  .at = rounded(room * 4.0),
                                                   .run = run,
                                           },
                                           KEPT);
@@ -187,22 +188,6 @@ void Painter::fill(const BLRect &box, const BLRgba32 tone) const {
     }
 }
 
-void Painter::round(const BLRect &box, const double radius, const BLRgba32 tone) const {
-    if (tone.a() == 0 || !needed(box)) {
-        return;
-    }
-
-    const double corner = std::min(radius, std::min(box.w, box.h) / 2.0);
-
-    if (corner <= 0.0) {
-        _context->fill_rect(box, tone);
-
-        return;
-    }
-
-    _context->fill_round_rect(box, corner, corner, tone);
-}
-
 namespace {
 
 // Blend2D's own cubic for a quarter circle, so a corner lands on the pixels its round rect would.
@@ -261,6 +246,29 @@ void add_band(
     path.close();
 }
 
+// Adds the part of a rounded rectangle filling `box` that lies within `depth` of the edge at `edge`, the top edge
+// for a positive `sign` and the bottom one for a negative.
+void add_cap(BLPath &path,
+             const BLRect &box,
+             const double edge,
+             const double sign,
+             const double depth,
+             const double corner) {
+    const double left = box.x;
+    const double right = box.x + box.w;
+    const double cut = edge + (sign * depth);
+    const double bend = corner * (1.0 - KAPPA);
+    const auto down = [&](const double by) { return edge + (sign * by); };
+
+    path.move_to(left, cut);
+    path.line_to(left, down(corner));
+    path.cubic_to(left, down(bend), left + bend, edge, left + corner, edge);
+    path.line_to(right - corner, edge);
+    path.cubic_to(right - bend, edge, right, down(bend), right, down(corner));
+    path.line_to(right, cut);
+    path.close();
+}
+
 bool whole(const double at) {
     return at == std::floor(at);
 }
@@ -272,6 +280,37 @@ bool on_whole_pixels(const BLContext &context) {
     return to.m00 == 1.0 && to.m11 == 1.0 && to.m01 == 0.0 && to.m10 == 0.0 && whole(to.m20) && whole(to.m21);
 }
 
+}
+
+void Painter::round(const BLRect &box, const double radius, const BLRgba32 tone) const {
+    if (tone.a() == 0 || !needed(box)) {
+        return;
+    }
+
+    const double corner = std::min(radius, std::min(box.w, box.h) / 2.0);
+
+    if (corner <= 0.0) {
+        _context->fill_rect(box, tone);
+
+        return;
+    }
+
+    // As outline() does: only the rows that bend are rasterised, and the middle meets them on whole pixels.
+    const double top = std::ceil(box.y + corner);
+    const double bottom = std::floor(box.y + box.h - corner);
+    const bool aligned = whole(box.x) && whole(box.y) && whole(box.w) && whole(box.h);
+
+    if (bottom - top < (aligned ? SIDE_ROWS : SIDE_ROWS_OFF_PIXELS) || !on_whole_pixels(*_context)) {
+        _context->fill_round_rect(box, corner, corner, tone);
+
+        return;
+    }
+
+    _ring.clear();
+    add_cap(_ring, box, box.y, 1.0, top - box.y, corner);
+    add_cap(_ring, box, box.y + box.h, -1.0, box.y + box.h - bottom, corner);
+    _context->fill_path(_ring, tone);
+    _context->fill_rect(BLRect{box.x, top, box.w, bottom - top}, tone);
 }
 
 void Painter::outline(const BLRect &box, const double radius, const double width, const BLRgba32 tone) const {

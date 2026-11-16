@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "ttk/draw/Theme.h"
+#include "ttk/util/Round.h"
 
 namespace ttk {
 namespace {
@@ -187,22 +188,22 @@ void Tone::restyle() {
 BLRgba32 alpha(const BLRgba32 tone, const double fraction) {
     const double clamped = std::clamp(fraction, 0.0, 1.0);
 
-    return BLRgba32{tone.r(), tone.g(), tone.b(), static_cast<uint32_t>(std::lround(tone.a() * clamped))};
+    return BLRgba32{tone.r(), tone.g(), tone.b(), static_cast<uint32_t>(rounded(tone.a() * clamped))};
 }
 
 BLRgba32 darker(const BLRgba32 tone, const double factor) {
     const double scale = 1.0 / (1.0 + std::max(0.0, factor));
 
-    return BLRgba32{static_cast<uint32_t>(std::lround(tone.r() * scale)),
-                    static_cast<uint32_t>(std::lround(tone.g() * scale)),
-                    static_cast<uint32_t>(std::lround(tone.b() * scale)),
+    return BLRgba32{static_cast<uint32_t>(rounded(tone.r() * scale)),
+                    static_cast<uint32_t>(rounded(tone.g() * scale)),
+                    static_cast<uint32_t>(rounded(tone.b() * scale)),
                     tone.a()};
 }
 
 BLRgba32 lighter(const BLRgba32 tone, const double factor) {
     const double scale = 1.0 + std::max(0.0, factor);
     const auto lift = [scale](const uint32_t channel) {
-        return static_cast<uint32_t>(std::clamp(std::lround(channel * scale), 0L, 255L));
+        return static_cast<uint32_t>(std::clamp(rounded(channel * scale), 0L, 255L));
     };
 
     return BLRgba32{lift(tone.r()), lift(tone.g()), lift(tone.b()), tone.a()};
@@ -216,7 +217,7 @@ BLRgba32 mix(const BLRgba32 under, const BLRgba32 over, const double amount) {
         const double from = below;
         const double to = above;
 
-        return static_cast<uint32_t>(std::clamp(std::lround(from + ((to - from) * weight)), 0L, 255L));
+        return static_cast<uint32_t>(std::clamp(rounded(from + ((to - from) * weight)), 0L, 255L));
     };
 
     return BLRgba32{blend(under.r(), over.r()), blend(under.g(), over.g()), blend(under.b(), over.b()), under.a()};

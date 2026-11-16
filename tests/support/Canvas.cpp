@@ -6,6 +6,8 @@
  * Authors:
  *	spacebub <spacebubs@proton.me>
  */
+#include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
 #include "support/Canvas.h"
@@ -111,5 +113,21 @@ bool Canvas::matches_full() {
     full();
 
     return partial == pixels();
+}
+
+bool Canvas::nearly_matches_full() {
+    const std::vector<std::uint32_t> partial = pixels();
+
+    full();
+
+    return std::ranges::equal(partial, pixels(), [](const std::uint32_t a, const std::uint32_t b) {
+        for (unsigned shift = 0; shift < 32; shift += 8) {
+            if (std::abs(static_cast<int>((a >> shift) & 0xffU) - static_cast<int>((b >> shift) & 0xffU)) > 1) {
+                return false;
+            }
+        }
+
+        return true;
+    });
 }
 }

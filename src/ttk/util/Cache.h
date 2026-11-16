@@ -83,6 +83,9 @@ struct RunView {
 };
 
 //! Transparent hash of \ref RunKey and \ref RunView that gives equal values for equal fields.
+//!
+//! Not noexcept on purpose: libstdc++ then stores each hash in its node, so a lookup never hashes again the runs
+//! it passes over in a bucket.
 struct RunHash {
     using is_transparent = void;
 
@@ -91,7 +94,7 @@ struct RunHash {
     static constexpr std::size_t END = 64;
 
     //! Returns the hash of `view` from its font, its `at` and the ends and length of its run.
-    std::size_t operator()(const RunView &view) const noexcept {
+    std::size_t operator()(const RunView &view) const {
         constexpr auto golden = static_cast<std::size_t>(0x9e3779b97f4a7c15ULL);
         constexpr std::hash<std::string_view> bytes;
 
@@ -109,7 +112,7 @@ struct RunHash {
     }
 
     //! Returns the hash of `key`, equal to the hash of a \ref RunView with the same fields.
-    std::size_t operator()(const RunKey &key) const noexcept {
+    std::size_t operator()(const RunKey &key) const {
         return (*this)(RunView{.font = key.font, .at = key.at, .run = key.run});
     }
 };

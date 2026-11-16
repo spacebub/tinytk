@@ -201,8 +201,10 @@ TEST_F(Drawn, FillOfAnEmptyBoxDrawsNothing) {
 TEST_F(Drawn, RoundMatchesBlend2D) {
     painter.round({10, 10, 60, 40}, 8, INK);
     direct.fill_round_rect(BLRect{10, 10, 60, 40}, 8, 8, INK);
+    finish();
 
-    EXPECT_TRUE(same());
+    // The straight rows are filled as a rectangle, and the corners cut from them can round a level apart.
+    EXPECT_TRUE(near(pixels(mine), pixels(theirs), 1));
 }
 
 TEST_F(Drawn, RoundClampsTheRadiusToHalfTheShorterSide) {

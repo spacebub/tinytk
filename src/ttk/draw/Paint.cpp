@@ -25,6 +25,7 @@
 #endif
 
 #include "ttk/draw/Paint.h"
+#include "ttk/util/Round.h"
 
 namespace ttk {
 namespace {
@@ -41,7 +42,7 @@ double sigma_of(const double blur) {
 // tell the difference. This is the usual radius for one of them, capped where a
 // window's sum would no longer fit sixteen bits.
 int box_of(const double blur) {
-    const int radius = static_cast<int>(std::lround(sigma_of(blur) * 1.88));
+    const int radius = static_cast<int>(rounded(sigma_of(blur) * 1.88));
 
     return std::clamp(radius, 1, 127);
 }
@@ -399,11 +400,8 @@ double Paint::bleed(const double blur) {
 
 const BLImage &
 Paint::shadow(const int width, const int height, const double radius, const double blur, const BLRgba32 tint) {
-    const Shape shape{width,
-                      height,
-                      static_cast<int>(std::lround(radius * 4.0)),
-                      static_cast<int>(std::lround(blur * 4.0)),
-                      tint.value};
+    const Shape shape{
+            width, height, static_cast<int>(rounded(radius * 4.0)), static_cast<int>(rounded(blur * 4.0)), tint.value};
 
     const auto found = sprites.find(shape);
 

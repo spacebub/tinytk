@@ -61,6 +61,9 @@ public:
     // Repaints the window, so call it last in a case or paint again after.
     bool matches_full();
 
+    // As matches_full(), allowing the one level an antialiased edge cut by a strip can round apart.
+    bool nearly_matches_full();
+
 private:
     ttk::Surface _surface;
     ttk::Root _root;

@@ -191,6 +191,8 @@ private:
 
         BLImage mask;
         BLPointI maskAt{};
+        // The rows of the mask that hold ink, which are all a fill has to cover.
+        BLRectI inked{};
         bool masked = false;
     };
 
@@ -219,6 +221,9 @@ private:
         BLPointI at{};
         int wide = 0;
         int tall = 0;
+        // The first row of the mask a glyph reached, and how many rows from there.
+        int top = 0;
+        int rows = 0;
         size_t used = 0;
     };
 

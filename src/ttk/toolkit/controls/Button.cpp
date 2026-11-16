@@ -15,6 +15,7 @@
 #include "ttk/draw/Typeface.h"
 #include "ttk/toolkit/Root.h"
 #include "ttk/toolkit/controls/Button.h"
+#include "ttk/util/Round.h"
 
 namespace ttk {
 namespace {
@@ -42,13 +43,13 @@ BLRgba32 blend(const BLRgba32 from, const BLRgba32 to, const double amount) {
 
         const double mixed = (start + ((end - start) * weight)) / alpha;
 
-        return static_cast<uint32_t>(std::lround(std::min(255.0, mixed)));
+        return static_cast<uint32_t>(rounded(std::min(255.0, mixed)));
     };
 
     return BLRgba32{channel(from.r(), to.r()),
                     channel(from.g(), to.g()),
                     channel(from.b(), to.b()),
-                    static_cast<uint32_t>(std::lround(alpha * 255.0))};
+                    static_cast<uint32_t>(rounded(alpha * 255.0))};
 }
 
 Button::Look default_look(const Theme::Palette &palette) {

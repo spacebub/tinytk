@@ -24,6 +24,7 @@
 #include "ttk/system/Env.h"
 #include "ttk/system/Paths.h"
 #include "ttk/util/Cache.h"
+#include "ttk/util/Round.h"
 
 namespace ttk {
 namespace {
@@ -312,7 +313,7 @@ BLBox ink_of(const BLFont &font, const BLBoxI &design) {
 }
 
 long long key(const int weight, const float size) {
-    return (static_cast<long long>(weight) * 100000) + static_cast<long long>(std::lround(size * 4.0F));
+    return (static_cast<long long>(weight) * 100000) + static_cast<long long>(rounded(size * 4.0F));
 }
 
 // The directories fontconfig searches by default, those of the user first.
@@ -530,6 +531,35 @@ Typeface::Shaped &Typeface::shaped(const BLFont &font, const std::string_view ru
 
 namespace {
 
+// The rows of an A8 mask with any coverage, across its whole width. Empty when there is none.
+BLRectI inked_rows(const BLImage &mask) {
+    BLImageData data{};
+
+    if (mask.get_data(&data) != BL_SUCCESS) {
+        return BLRectI{0, 0, mask.width(), mask.height()};
+    }
+
+    const auto blank = [&](const int y) {
+        const auto *row =
+                static_cast<const std::uint8_t *>(data.pixel_data) + (static_cast<std::ptrdiff_t>(y) * data.stride);
+
+        return std::all_of(row, row + data.size.w, [](const std::uint8_t cover) { return cover == 0; });
+    };
+
+    int first = 0;
+    int last = data.size.h;
+
+    while (first < last && blank(first)) {
+        ++first;
+    }
+
+    while (last > first && blank(last - 1)) {
+        --last;
+    }
+
+    return BLRectI{0, first, data.size.w, last - first};
+}
+
 // Blend2D fills a mask only where it lands square on the pixels.
 bool maskable(const BLContext &context, const BLPoint origin) {
     const BLMatrix2D &at = context.final_transform();
@@ -538,8 +568,8 @@ bool maskable(const BLContext &context, const BLPoint origin) {
         return false;
     }
 
-    const double x = static_cast<double>(std::lround(origin.x)) + at.m20;
-    const double y = static_cast<double>(std::lround(origin.y)) + at.m21;
+    const double x = static_cast<double>(rounded(origin.x)) + at.m20;
+    const double y = static_cast<double>(rounded(origin.y)) + at.m21;
 
     return x == std::floor(x) && y == std::floor(y);
 }
@@ -575,19 +605,21 @@ void Typeface::lay(BLContext &context, const BLFont &font, Shaped &made, const B
             into.end();
 
             made.maskAt = BLPointI{left, top};
+            made.inked = inked_rows(made.mask);
             _maskBytes += static_cast<size_t>(wide) * static_cast<size_t>(tall);
         }
     }
 
-    if (made.mask.is_empty()) {
+    if (made.mask.is_empty() || made.inked.h <= 0) {
         return;
     }
 
     // Whole pixels: the mask was rendered against an origin on one, and a run a
     // fraction over lands blurred rather than a fraction over.
-    context.fill_mask(BLPointI{static_cast<int>(std::lround(origin.x)) + made.maskAt.x,
-                               static_cast<int>(std::lround(origin.y)) + made.maskAt.y},
+    context.fill_mask(BLPointI{static_cast<int>(rounded(origin.x)) + made.maskAt.x,
+                               static_cast<int>(rounded(origin.y)) + made.maskAt.y + made.inked.y},
                       made.mask,
+                      made.inked,
                       tone);
 }
 
@@ -628,8 +660,8 @@ const std::string &
 Typeface::elide(const BLFont &font, const std::string_view run, const float room, const float tracking) {
     // The answer is kept, not the candidates: a label elides to the same string every
     // paint, and putting the candidates in the shape cache would evict what is drawn.
-    const auto wide = static_cast<std::uint64_t>(std::lround(room * 4.0));
-    const auto space = static_cast<std::uint32_t>(std::lround(tracking * 16.0));
+    const auto wide = static_cast<std::uint64_t>(rounded(room * 4.0));
+    const auto space = static_cast<std::uint32_t>(rounded(tracking * 16.0));
 
     auto [held, fresh] = Cache::run_entry(_elided,
                                           Cache::RunView{
@@ -790,13 +822,14 @@ double Typeface::bleed(const BLFont &font) {
 }
 
 Typeface::MaskRows Typeface::mask_rows(const BLFont &font) {
-    // Up and down come from the face, whichever of its ascent and its tallest glyph reaches
-    // further. A pixel of room each way for the antialiasing to fall into.
+    // Up and down come from the face, whichever of its ascent and its farthest glyph reaches
+    // further on each side. The glyph extremes point down, so the one above is negative. A
+    // pixel of room each way for the antialiasing to fall into.
     const BLFontMetrics face = font.metrics();
-    const double tallest =
-            std::max(std::abs(static_cast<double>(face.y_min)), std::abs(static_cast<double>(face.y_max)));
-    const double rise = std::max(static_cast<double>(face.ascent), tallest);
-    const double fall = std::max(static_cast<double>(face.descent), tallest);
+    const auto low = static_cast<double>(std::min(face.y_min, face.y_max));
+    const auto high = static_cast<double>(std::max(face.y_min, face.y_max));
+    const double rise = std::max(static_cast<double>(face.ascent), -low);
+    const double fall = std::max(static_cast<double>(face.descent), high);
 
     return MaskRows{
             .above = static_cast<int>(std::ceil(rise)) + 1,
@@ -978,11 +1011,11 @@ void Typeface::draw_once(BLContext &context,
 
     const Row &made = composed(font, run, room);
 
-    if (!made.mask.is_empty()) {
-        context.fill_mask(BLPointI{static_cast<int>(std::lround(origin.x)) + made.at.x,
-                                   static_cast<int>(std::lround(origin.y)) + made.at.y},
+    if (!made.mask.is_empty() && made.rows > 0) {
+        context.fill_mask(BLPointI{static_cast<int>(rounded(origin.x)) + made.at.x,
+                                   static_cast<int>(rounded(origin.y)) + made.at.y + made.top},
                           made.mask,
-                          BLRectI{0, 0, made.wide, made.tall},
+                          BLRectI{0, made.top, made.wide, made.rows},
                           tone);
     }
 }
@@ -1036,20 +1069,20 @@ void Typeface::draw_once(BLContext &context,
 
     const Row &made = composed(font, run, room);
 
-    if (made.mask.is_empty()) {
+    if (made.mask.is_empty() || made.rows <= 0) {
         return;
     }
 
-    const int left = static_cast<int>(std::lround(origin.x)) + made.at.x;
-    const int high = static_cast<int>(std::lround(origin.y)) + made.at.y;
+    const int left = static_cast<int>(rounded(origin.x)) + made.at.x;
+    const int high = static_cast<int>(rounded(origin.y)) + made.at.y + made.top;
     int column = 0;
 
     const auto blit = [&](const double edge, const BLRgba32 ink) {
-        const int to = std::clamp(static_cast<int>(std::lround(top.x + edge)) - left, column, made.wide);
+        const int to = std::clamp(static_cast<int>(rounded(top.x + edge)) - left, column, made.wide);
 
         if (to > column) {
             context.fill_mask(
-                    BLPointI{left + column, high}, made.mask, BLRectI{column, 0, to - column, made.tall}, ink);
+                    BLPointI{left + column, high}, made.mask, BLRectI{column, made.top, to - column, made.rows}, ink);
         }
 
         column = to;
@@ -1061,8 +1094,10 @@ void Typeface::draw_once(BLContext &context,
     }
 
     if (column < made.wide) {
-        context.fill_mask(
-                BLPointI{left + column, high}, made.mask, BLRectI{column, 0, made.wide - column, made.tall}, tone);
+        context.fill_mask(BLPointI{left + column, high},
+                          made.mask,
+                          BLRectI{column, made.top, made.wide - column, made.rows},
+                          tone);
     }
 }
 
@@ -1070,7 +1105,7 @@ Typeface::Row &Typeface::composed(const BLFont &font, const std::string_view run
     auto [made, fresh] = Cache::run_entry(_rows,
                                           Cache::RunView{
                                                   .font = reinterpret_cast<std::uintptr_t>(&font),
-                                                  .at = std::lround(room * 4.0),
+                                                  .at = rounded(room * 4.0),
                                                   .run = run,
                                           },
                                           ROWS);
@@ -1118,10 +1153,12 @@ void Typeface::compose(const BLFont &font, const Cut &cut, const double room, Ro
     }
 
     std::vector<Glyph> &held = glyphs(font).held;
+    int reached = tall;
+    int bottom = 0;
 
     const auto stamp = [&](const std::uint32_t id, const double pen, const int lift) {
         const double whole = std::floor(pen);
-        auto shift = static_cast<std::uint32_t>(std::lround((pen - whole) * SHIFTS));
+        auto shift = static_cast<std::uint32_t>(rounded((pen - whole) * SHIFTS));
         int column = static_cast<int>(whole) + SLACK;
 
         if (shift == SHIFTS) {
@@ -1149,6 +1186,11 @@ void Typeface::compose(const BLFont &font, const Cut &cut, const double room, Ro
         const int dy = above + one.at.y + lift;
         const int from = std::max(0, -dy);
         const int to = std::min(one.tall, tall - dy);
+
+        if (to > from) {
+            reached = std::min(reached, dy + from);
+            bottom = std::max(bottom, dy + to);
+        }
 
         if (dx >= 0 && dx + one.stride <= span) {
             for (int y = from; y < to; ++y) {
@@ -1181,7 +1223,7 @@ void Typeface::compose(const BLFont &font, const Cut &cut, const double room, Ro
     for (size_t at = 0; at < cut.shown; ++at) {
         stamp(ids[at],
               _pens[at] + (placed[at].placement.x * scale.m00),
-              static_cast<int>(std::lround(placed[at].placement.y * scale.m11)));
+              static_cast<int>(rounded(placed[at].placement.y * scale.m11)));
     }
 
     if (cut.made && cut.dot != 0) {
@@ -1191,6 +1233,8 @@ void Typeface::compose(const BLFont &font, const Cut &cut, const double room, Ro
     into.at = BLPointI{-SLACK, -above};
     into.wide = wide;
     into.tall = tall;
+    into.top = std::min(reached, bottom);
+    into.rows = std::max(0, bottom - reached);
 }
 
 size_t Typeface::nearest(const BLFont &font, const std::string_view run, const float x) {

@@ -424,7 +424,7 @@ TEST_F(Cards, EveryFrameOfADragMatchesAFullRepaint) {
     for (int frame = 0; frame < 20; ++frame) {
         step();
 
-        EXPECT_TRUE(tests::nearly_full(canvas)) << "while sliding, frame " << frame;
+        EXPECT_TRUE(canvas.nearly_matches_full()) << "while sliding, frame " << frame;
     }
 }
 

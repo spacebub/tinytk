@@ -70,23 +70,6 @@ inline ::testing::AssertionResult boxed(const BLRect &got, const BLRect &want) {
                                          << want.h << "}";
 }
 
-// As Canvas::matches_full(), allowing the one level of rounding an antialiased corner cut by a strip's edge
-// can differ by.
-inline bool nearly_full(Canvas &canvas) {
-    const std::vector<std::uint32_t> partial = canvas.pixels();
-
-    canvas.full();
-
-    return std::ranges::equal(partial, canvas.pixels(), [](const std::uint32_t a, const std::uint32_t b) {
-        for (unsigned shift = 0; shift < 32; shift += 8) {
-            if (std::abs(static_cast<int>((a >> shift) & 0xffU) - static_cast<int>((b >> shift) & 0xffU)) > 1) {
-                return false;
-            }
-        }
-
-        return true;
-    });
-}
 }
 
 #endif //TTK_TESTS_LAYOUT_BLOCKS_H
