@@ -39,6 +39,7 @@ the rest is holding state the one before it left.
 | `support/` | The harness: a windowless canvas, a sandboxed home, deterministic fixtures    |
 | `system/`  | `Text` and `Json`                                                             |
 | `ui/`      | `Typeface`, `Painter`, the glyph and paint primitives, the controls, the layouts, `ReorderGrid`, `Anim` |
+| `ui/Session_bench.cpp` | A whole window driven as a person drives it: the pointer, the wheel, keys, popups, dialogs, notices, tips and a resize |
 
 `support/Sandbox` points `HOME` and the XDG variables at a scratch tree before
 anything reads them. `support/Canvas` is a window's pixels with no window: an
@@ -48,6 +49,9 @@ settles, advances and paints the damaged rectangles, `full()` paints the lot,
 and `mount()` places one widget alone in the page at its natural size.
 
 ## Reading the numbers
+
+The `Session_` benchmarks report `px_per_frame`, the pixels each frame repainted. A number that grows means
+damage got wider, which costs more than any change to the paint code.
 
 The budget for `ui/` is one frame, 1000 ms over the refresh rate. A control's
 `_paint` is its share. Sizes are swept where the cost depends on one. A time
