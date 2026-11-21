@@ -107,4 +107,108 @@ const std::filesystem::path &json_file(const int groups, const int items) {
 
     return written.emplace(key, at).first->second;
 }
+
+std::string markdown(const int sections) {
+    std::string out;
+
+    for (int at = 0; at < sections; ++at) {
+        const auto seed = static_cast<unsigned>(at) + 1U;
+        const std::string number = std::to_string(at);
+
+        out += "## Section " + number + " " + words(3, seed) + "\n\n";
+        out += words(12, seed) + " **" + words(2, seed + 1U) + "** and *" + words(2, seed + 2U) + "* with `"
+               + words(1, seed + 3U) + "` and a [link](https://example.com/" + number + "). " + paragraph(3) + "\n\n";
+
+        for (int item = 0; item < 4; ++item) {
+            out += "- " + words(5 + item, seed + static_cast<unsigned>(item)) + "\n";
+        }
+
+        out += "  - " + words(4, seed + 9U) + "\n\n```\n";
+
+        for (int row = 0; row < 6; ++row) {
+            out += "    " + words(4, seed + static_cast<unsigned>(row)) + "(" + number + ");\n";
+        }
+
+        out += "```\n\n| Name | Kind | Size |\n|:-----|:----:|-----:|\n";
+
+        for (int row = 0; row < 4; ++row) {
+            out += "| " + words(2, seed + static_cast<unsigned>(row)) + " | " + words(1, seed + 5U) + " | "
+                   + std::to_string(row * 128) + " |\n";
+        }
+
+        out += "\n> " + paragraph(2) + "\n\n";
+    }
+
+    return out;
+}
+
+ttk::RichText rich(const int sections) {
+    using ttk::RichText;
+    RichText out;
+
+    for (int at = 0; at < sections; ++at) {
+        const auto seed = static_cast<unsigned>(at) + 1U;
+        const std::string number = std::to_string(at);
+
+        out.heading(2);
+        out.text("Section " + number + " " + words(3, seed));
+        out.paragraph();
+        out.text(words(12, seed) + " ");
+        out.text(words(2, seed + 1U), RichText::Strong);
+        out.text(" and ");
+        out.text(words(2, seed + 2U), RichText::Emphasis);
+        out.text(" with ");
+        out.text(words(1, seed + 3U), RichText::Code);
+        out.text(" and a ");
+        out.link("link", "https://example.com/" + number);
+        out.text(". " + paragraph(3));
+
+        for (int item = 0; item < 4; ++item) {
+            if (item > 0) {
+                out.tighten();
+            }
+
+            out.item(RichText::Marker::Disc);
+            out.text(words(5 + item, seed + static_cast<unsigned>(item)));
+
+            if (item < 3) {
+                out.close();
+            }
+        }
+
+        out.tighten();
+        out.item(RichText::Marker::Ring);
+        out.text(words(4, seed + 9U));
+        out.close();
+        out.close();
+        out.code();
+
+        for (int row = 0; row < 6; ++row) {
+            out.text("    " + words(4, seed + static_cast<unsigned>(row)) + "(" + number + ");\n");
+        }
+
+        out.table(3);
+
+        for (const ttk::Align align : {ttk::Align::Start, ttk::Align::Centre, ttk::Align::End}) {
+            out.cell(align, true);
+            out.text(align == ttk::Align::Start ? "Name" : align == ttk::Align::Centre ? "Kind" : "Size");
+        }
+
+        for (int row = 0; row < 4; ++row) {
+            out.cell();
+            out.text(words(2, seed + static_cast<unsigned>(row)));
+            out.cell(ttk::Align::Centre);
+            out.text(words(1, seed + 5U));
+            out.cell(ttk::Align::End);
+            out.text(std::to_string(row * 128));
+        }
+
+        out.quote();
+        out.paragraph(RichText::Tone::Muted);
+        out.text(paragraph(2));
+        out.close();
+    }
+
+    return out;
+}
 }

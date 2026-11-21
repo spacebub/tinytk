@@ -10,11 +10,12 @@ them for work in a GUI application.
 third-party dependency in it: process spawning, text helpers, environment and paths.
 What does need one sits in a target of its own, so an application links only what it uses:
 
-| Target        | What                  | Needs                                     |
-|---------------|-----------------------|-------------------------------------------|
-| `ttk::json`   | JSON over yyjson      | yyjson, fetched                           |
-| `ttk::http`   | HTTP fetches          | libcurl, or WinHTTP on Windows            |
-| `ttk::notify` | desktop notifications | nothing, it speaks D-Bus on its own       |
+| Target          | What                          | Needs                               |
+|-----------------|-------------------------------|-------------------------------------|
+| `ttk::json`     | JSON over yyjson              | yyjson, fetched                     |
+| `ttk::http`     | HTTP fetches                  | libcurl, or WinHTTP on Windows      |
+| `ttk::notify`   | desktop notifications         | nothing, it speaks D-Bus on its own |
+| `ttk::markdown` | Markdown read into `RichText` | md4c, fetched                       |
 
 `src/ttk` beyond that is `ttk::ui`, a widget toolkit drawn with Blend2D
 inside an SDL3 window. `draw` holds the rasteriser side, `toolkit` the
@@ -30,7 +31,7 @@ add_subdirectory(tinytk)
 target_link_libraries(app PRIVATE ttk::ui ttk::http)
 ```
 
-`TTK_UI`, `TTK_JSON`, `TTK_HTTP` and `TTK_NOTIFY` are all on. Turning one off skips
+`TTK_UI`, `TTK_JSON`, `TTK_HTTP`, `TTK_NOTIFY` and `TTK_MARKDOWN` are all on. Turning one off skips
 its target along with its fetches and lookups, so a build machine needs only what is kept. `TTK_DOWNLOAD_CACHE`
 names where fetched sources are kept between build trees.
 

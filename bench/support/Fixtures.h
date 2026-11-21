@@ -13,6 +13,8 @@
 #include <string>
 #include <vector>
 
+#include "ttk/toolkit/RichText.h"
+
 namespace bench::Fixtures {
 // Deterministic, so a number means the same thing on the next commit.
 std::string words(int count, unsigned seed = 1);
@@ -23,6 +25,11 @@ std::string paragraph(int sentences);
 // file in the sandbox.
 std::string json(int groups, int items);
 const std::filesystem::path &json_file(int groups, int items);
+
+// A readme of `sections` sections, each a heading, a paragraph with styled words and a link, a compact list with a
+// nested item, a code block, a table and a quote. The same document as Markdown source and as rich text.
+std::string markdown(int sections);
+ttk::RichText rich(int sections);
 }
 
 #endif //TTK_BENCH_FIXTURES_H

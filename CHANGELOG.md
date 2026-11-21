@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `TextView::set_rich` shows a `RichText`, a document of styled text built block by block
+- `ttk::markdown` reads Markdown into one through md4c
+
 ## 1.14.3 - 2026-11-16
 
 ### Changed

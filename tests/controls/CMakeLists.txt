@@ -1,6 +1,12 @@
 ttk_test(controls_textbox TextBox.cpp Mount.h)
 ttk_test(controls_textedit TextEdit.cpp Mount.h)
 ttk_test(controls_textview TextView.cpp Mount.h)
+ttk_test(controls_richtext RichText.cpp Mount.h)
 ttk_test(controls_field Field.cpp Mount.h)
 ttk_test(controls_select Select.cpp Mount.h)
 ttk_test(controls_choices Stepper.cpp TabStrip.cpp MultistateSwitch.cpp Toggle.cpp Check.cpp Mount.h)
+
+if (TTK_MARKDOWN)
+    ttk_test(controls_markdown Markdown.cpp Mount.h)
+    target_link_libraries(ttk_test_controls_markdown PRIVATE ttk::markdown)
+endif ()

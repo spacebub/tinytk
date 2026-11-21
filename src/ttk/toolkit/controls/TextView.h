@@ -11,6 +11,7 @@
 
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -18,13 +19,15 @@
 
 #include "ttk/draw/Theme.h"
 #include "ttk/draw/Typeface.h"
+#include "ttk/toolkit/RichText.h"
 #include "ttk/toolkit/Widget.h"
 
 namespace ttk {
 //! Read-only text whose rows can be selected with the pointer and copied.
 //!
 //! The view holds either rows given by the caller, through \ref set_rows(), \ref add_rows() and \ref append(),
-//! or a single run of text given through \ref set_run(), which it folds into rows at the width it is placed at.
+//! a single run of text given through \ref set_run(), which it folds into rows at the width it is placed at, or a
+//! document of styled text given through \ref set_rich().
 //! Rows given by the caller are drawn as they are and never wrapped. The view is as tall as all of its rows and
 //! does not scroll, so a long text is placed inside a \ref Scroll. Only the rows inside the area being
 //! repainted are drawn. The text is UTF-8.
@@ -71,6 +74,14 @@ public:
     //! selection is cleared. Does nothing when `run` equals the run already set.
     void set_run(std::string_view run);
 
+    //! Replaces the content with `text`, laid out at the width the view is placed at.
+    //!
+    //! Prose takes the regular face at the size given to \ref face(), and code the monospace one. A click on a link
+    //! to a web or mail address opens it with \ref Desktop::open(), a link to `#name` scrolls the block named `name`
+    //! to the top of the nearest scroller, and other links do nothing. The selection is cleared and copies the text
+    //! as drawn.
+    void set_rich(RichText text);
+
     //! Sets the face to `weight` at `size` and returns this. A run is folded again at the next layout.
     TextView *face(int weight, float size);
 
@@ -80,8 +91,8 @@ public:
     //! rows are drawn in the theme's text colour.
     TextView *ink(std::function<BLRgba32(size_t row)> pick);
 
-    //! Returns the number of rows, which for a run is the number of rows it was last folded into.
-    [[nodiscard]] size_t rows() const { return _rows.size(); }
+    //! Returns the number of rows, which for a run or a document is the number of rows it was last laid out in.
+    [[nodiscard]] size_t rows() const;
 
     //! Selects all rows.
     void select_all();
@@ -108,6 +119,12 @@ public:
     //! Shift is held. Returns false when the view is not attached to a root.
     bool press(const Pointer &at) override;
 
+    //! Follows the link of a document under `at` when the press made no selection.
+    void release(const Pointer &at) override;
+
+    //! Returns the pointing hand over a link of a document, and the text cursor elsewhere.
+    [[nodiscard]] Cursor cursor_at(double x, double y) const override;
+
     //! Extends the selection to the character nearest `at`.
     void drag(const Pointer &at) override;
 
@@ -122,13 +139,7 @@ public:
     void lost_focus() override;
 
 private:
-    struct Spot {
-        size_t row = 0;
-        size_t at = 0;
-
-        auto operator<=>(const Spot &) const = default;
-        bool operator==(const Spot &) const = default;
-    };
+    using Spot = RichText::Spot;
 
     [[nodiscard]] const BLFont &font(Typeface &type) const;
 
@@ -160,6 +171,8 @@ private:
     float _size = Theme::fontSmall;
 
     std::function<BLRgba32(size_t)> _ink;
+
+    std::unique_ptr<RichText> _rich;
 
     Spot _anchor;
     Spot _caret;

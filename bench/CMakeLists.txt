@@ -40,6 +40,7 @@ add_executable(ttk_bench
         ui/Layout_bench.cpp
         ui/Painter_bench.cpp
         ui/ReorderGrid_bench.cpp
+        ui/RichText_bench.cpp
         ui/Session_bench.cpp
         ui/TextEdit_bench.cpp
         ui/TextView_bench.cpp
@@ -48,6 +49,11 @@ add_executable(ttk_bench
         ${TTK_SANITIZER_SOURCES})
 
 target_include_directories(ttk_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
+if (TTK_MARKDOWN)
+    target_sources(ttk_bench PRIVATE ui/Markdown_bench.cpp)
+    target_link_libraries(ttk_bench PRIVATE ttk::markdown)
+endif ()
 
 if (TTK_JSON)
     target_sources(ttk_bench PRIVATE system/Json_bench.cpp)
@@ -64,3 +70,18 @@ if (TTK_SANITIZE)
 endif ()
 
 target_compile_options(ttk_bench PRIVATE ${TTK_COMPILE_FLAGS})
+
+# Every stage of showing a document, run a fixed number of times for a profiler. See the README.
+if (NOT TTK_MARKDOWN)
+    return()
+endif ()
+
+add_executable(ttk_rich_profile
+        profile/RichText_profile.cpp
+        support/Canvas.cpp
+        support/Fixtures.cpp
+        support/Sandbox.cpp)
+
+target_include_directories(ttk_rich_profile PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(ttk_rich_profile PRIVATE ttk::markdown)
+target_compile_options(ttk_rich_profile PRIVATE ${TTK_COMPILE_FLAGS})

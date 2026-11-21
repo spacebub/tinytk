@@ -8,11 +8,14 @@
  */
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "ttk/toolkit/Root.h"
 #include "ttk/toolkit/controls/TextView.h"
 #include "ttk/util/Clipboard.h"
+#include "ttk/util/Desktop.h"
 
 namespace ttk {
 TextView::TextView() {
@@ -21,6 +24,7 @@ TextView::TextView() {
 }
 
 void TextView::unwrap() {
+    _rich.reset();
     _spans.clear();
 
     if (_wrapped) {
@@ -110,7 +114,9 @@ void TextView::drop_rows(size_t count) {
 }
 
 void TextView::set_rows(std::vector<std::string> rows) {
-    if (_rows == rows && !_wrapped) {
+    if (_rich) {
+        _rich.reset();
+    } else if (_rows == rows && !_wrapped) {
         return;
     }
 
@@ -130,12 +136,34 @@ void TextView::set_run(const std::string_view run) {
         return;
     }
 
+    _rich.reset();
     _run = run;
     _wrapped = true;
     _folded = -1.0;
 
     clear_selection();
     invalidate();
+}
+
+void TextView::set_rich(RichText text) {
+    _rows.clear();
+    _spans.clear();
+    _run.clear();
+    _wrapped = false;
+    _open = false;
+    _folded = -1.0;
+    _rich = std::make_unique<RichText>(std::move(text));
+
+    clear_selection();
+    invalidate();
+}
+
+size_t TextView::rows() const {
+    if (_rich) {
+        return _rich->_lines.size();
+    }
+
+    return _rows.size();
 }
 
 TextView *TextView::face(const int weight, const float size) {
@@ -180,6 +208,10 @@ void TextView::select_all() {
     _anchor = Spot{};
     _caret = _rows.empty() ? Spot{} : Spot{.row = _rows.size() - 1, .at = _rows.back().size()};
 
+    if (_rich) {
+        _caret = _rich->end();
+    }
+
     invalidate();
 }
 
@@ -222,7 +254,15 @@ std::string TextView::selection() const {
 
     span(from, to);
 
-    if (from == to || _rows.empty()) {
+    if (from == to) {
+        return {};
+    }
+
+    if (_rich) {
+        return _rich->copy(from, to);
+    }
+
+    if (_rows.empty()) {
         return {};
     }
 
@@ -261,16 +301,30 @@ std::string TextView::selection() const {
 }
 
 double TextView::natural_height(Typeface &type, const double width) {
+    if (_rich) {
+        return _rich->fold(type, width, _size);
+    }
+
     refold(type, width);
 
     return static_cast<double>(_rows.size()) * type.line_height(font(type));
 }
 
 void TextView::arrange(Typeface &type) {
+    if (_rich) {
+        _rich->fold(type, _box.w, _size);
+
+        return;
+    }
+
     refold(type, _box.w);
 }
 
 TextView::Spot TextView::spot_at(Typeface &type, const double x, const double y) const {
+    if (_rich) {
+        return _rich->spot_at(type, x - _box.x, y - _box.y);
+    }
+
     if (_rows.empty()) {
         return {};
     }
@@ -311,6 +365,46 @@ bool TextView::press(const Pointer &at) {
     return true;
 }
 
+void TextView::release(const Pointer &at) {
+    if (!_rich || _anchor != _caret) {
+        return;
+    }
+
+    const std::string *link = _rich->link_at(at.x - _box.x, at.y - _box.y);
+
+    if (link == nullptr) {
+        return;
+    }
+
+    if (!link->starts_with('#')) {
+        // A relative path would open against the working directory, and on Windows a path to a program would run it.
+        if (link->starts_with("http://") || link->starts_with("https://") || link->starts_with("mailto:")) {
+            Desktop::open(*link);
+        }
+
+        return;
+    }
+
+    const std::optional<double> top = _rich->target(std::string_view(*link).substr(1));
+
+    for (Widget *up = parent(); top && up != nullptr; up = up->parent()) {
+        // As tall as the scroller's view, so a jump down lands the heading at its top as a jump up does.
+        if (BLRect view{}; up->clips(view)) {
+            up->reveal(BLRect{_box.x, _box.y + *top, _box.w, view.h});
+
+            return;
+        }
+    }
+}
+
+Cursor TextView::cursor_at(const double x, const double y) const {
+    if (_rich && _rich->link_at(x - _box.x, y - _box.y) != nullptr) {
+        return Cursor::Pointer;
+    }
+
+    return cursor;
+}
+
 void TextView::drag(const Pointer &at) {
     if (root() != nullptr) {
         move_to(spot_at(root()->type(), at.x, at.y), true);
@@ -343,6 +437,16 @@ void TextView::lost_focus() {
 }
 
 void TextView::paint(const Painter &painter) {
+    if (_rich) {
+        Spot from;
+        Spot to;
+
+        span(from, to);
+        _rich->paint(painter, BLPoint{_box.x, _box.y}, from, to);
+
+        return;
+    }
+
     if (_rows.empty()) {
         return;
     }

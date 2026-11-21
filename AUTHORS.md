@@ -19,3 +19,7 @@
 ## yyjson
 
 - YaoYuan <ibireme@gmail.com> https://github.com/ibireme/yyjson
+
+## md4c
+
+- Martin Mitáš https://github.com/mity/md4c

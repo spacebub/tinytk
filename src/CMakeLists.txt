@@ -180,6 +180,8 @@ add_library(ttk_ui STATIC
         ttk/toolkit/Event.h
         ttk/toolkit/Painter.cpp
         ttk/toolkit/Painter.h
+        ttk/toolkit/RichText.cpp
+        ttk/toolkit/RichText.h
         ttk/toolkit/Root.cpp
         ttk/toolkit/Root.h
         ttk/toolkit/Widget.cpp
@@ -317,3 +319,30 @@ target_link_libraries(ttk_ui
         SDL3::SDL3-static)
 
 target_compile_options(ttk_ui PRIVATE ${TTK_COMPILE_FLAGS})
+
+# The build of md4c brings install and pkg-config rules, so only its parser and entity table are compiled.
+if (TTK_MARKDOWN)
+    set(TTK_MD4C_VERSION v0.6.0)
+
+    ttk_cache_source(md4c https://github.com/mity/md4c.git ${TTK_MD4C_VERSION})
+
+    FetchContent_Declare(md4c
+            GIT_REPOSITORY https://github.com/mity/md4c.git
+            GIT_TAG ${TTK_MD4C_VERSION}
+            GIT_SHALLOW TRUE
+            SOURCE_SUBDIR populate-only)
+
+    FetchContent_MakeAvailable(md4c)
+
+    add_library(ttk_md4c STATIC ${md4c_SOURCE_DIR}/src/md4c.c ${md4c_SOURCE_DIR}/src/entity.c)
+    target_include_directories(ttk_md4c SYSTEM PUBLIC ${md4c_SOURCE_DIR}/src)
+
+    add_library(ttk_markdown STATIC
+            ttk/toolkit/Markdown.cpp
+            ttk/toolkit/Markdown.h)
+
+    add_library(ttk::markdown ALIAS ttk_markdown)
+
+    target_link_libraries(ttk_markdown PUBLIC ttk_ui PRIVATE ttk_md4c)
+    target_compile_options(ttk_markdown PRIVATE ${TTK_COMPILE_FLAGS})
+endif ()
