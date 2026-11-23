@@ -962,6 +962,16 @@ TEST_F(TextEditTest, EveryOtherKeyIsConsumedAndDoesNothing) {
     EXPECT_EQ(edit->text(), "abc");
 }
 
+TEST_F(TextEditTest, AKeyItPassesGoesOnUntouched) {
+    ttk::TextEdit *edit = focused("abc");
+
+    edit->pass_keys([](const ttk::Key &pressed) { return pressed.ctrl && pressed.code == 'a'; });
+
+    EXPECT_FALSE(edit->key(key('a', true)));
+    EXPECT_TRUE(edit->key(key('q', true)));
+    EXPECT_EQ(edit->selected().from, edit->selected().to) << "a passed Ctrl+A still selected";
+}
+
 TEST_F(TextEditTest, UndoTakesBackAnEdit) {
     ttk::TextEdit *edit = focused("abc");
 

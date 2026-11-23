@@ -193,6 +193,11 @@ public:
     //! the calls.
     TextEdit *on_scroll(std::function<void()> scrolled);
 
+    //! Sets which keys the editor ignores, and returns this. A key that `passes` returns true for goes on to the
+    //! ancestors and the window shortcuts, such as Ctrl+S for a save. Text the key types still arrives. A null
+    //! `passes` keeps every key.
+    TextEdit *pass_keys(std::function<bool(const Key &)> passes);
+
     //! Returns the box the character at byte offset `offset` takes on screen, one character wide and one row tall,
     //! in window coordinates. It lies outside \ref text_box() when the character is scrolled out of view, and is
     //! empty before the editor has a size.
@@ -263,7 +268,8 @@ public:
 
     //! Handles editing and caret keys, and consumes every key while the editor itself has focus, so nothing
     //! around it acts on a key typed into it and only the pointer moves focus out of it. A key from the settings
-    //! button passes on. Escape closes an open popup, such as the settings menu, and otherwise does nothing.
+    //! button passes on, as does a key that \ref pass_keys() accepts. Escape closes an open popup, such as the
+    //! settings menu, and otherwise does nothing.
     //!
     //! Arrows move by a character or a row, Ctrl+Left and Ctrl+Right by a word, PageUp and PageDown by a view
     //! less one row. Home and End go to the start and the end of the line, wrapped or not. Ctrl+Home and
@@ -437,6 +443,7 @@ private:
 
     std::function<void()> _moved;
     std::function<void()> _scrolled;
+    std::function<bool(const Key &)> _passes;
     double _toldScrollX = 0.0;
     double _toldScrollY = 0.0;
     size_t _toldCaret = 0;

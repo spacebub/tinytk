@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `TextEdit::pass_keys` names the keys a focused editor leaves to its ancestors and the window
+  shortcuts
+
 ## 1.15.0 - 2026-11-22
 
 ### Added

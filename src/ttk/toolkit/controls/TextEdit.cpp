@@ -220,6 +220,12 @@ TextEdit *TextEdit::on_select(std::function<void()> moved) {
     return this;
 }
 
+TextEdit *TextEdit::pass_keys(std::function<bool(const Key &)> passes) {
+    _passes = std::move(passes);
+
+    return this;
+}
+
 TextEdit *TextEdit::decorate(Decorator *decorator) {
     _decorator = decorator;
 
@@ -1339,6 +1345,10 @@ bool TextEdit::key(const Key &pressed) {
         root()->dismiss();
 
         return true;
+    }
+
+    if (_passes && _passes(pressed)) {
+        return false;
     }
 
     size_t from = 0;
