@@ -200,6 +200,29 @@ TEST_F(Tip, ShortTextIsNotStretchedToTheWrapWidth) {
     EXPECT_LT(ink().w, 100);
 }
 
+TEST_F(Tip, ShortTextStaysOnOneLine) {
+    raise(SAID);
+
+    const double line = tips->drawn().h;
+
+    for (const char *said : {"Add files",
+                             "Add a port",
+                             "Open folder",
+                             "Text files",
+                             "Remove every file from this profile",
+                             "Group actions",
+                             "Drag to move",
+                             "Clear the list",
+                             "New group",
+                             "Copy the command line"}) {
+        point("", 1.0);
+        at(2.0);
+        raise(said, 3.0);
+
+        EXPECT_DOUBLE_EQ(tips->drawn().h, line) << '"' << said << "\" broke onto a second line";
+    }
+}
+
 TEST_F(Tip, LongTextWrapsAtThreeHundredTwentyPixels) {
     raise(SAID);
 

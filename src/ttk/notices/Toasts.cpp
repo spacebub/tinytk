@@ -17,6 +17,9 @@
 namespace ttk {
 namespace {
 
+// The text runs from 31 px in to 40 px short of the right edge, measured and painted alike.
+constexpr double TEXT_MARGINS = 71.0;
+
 // The middle of the capitals on the first line of a paragraph whose top is `top`.
 double capitals(const Painter &painter, const BLFont &face, const double top) {
     return std::floor(top + face.metrics().ascent + 0.5) - (painter.type().caps(face) / 2.0);
@@ -143,7 +146,7 @@ BLRgba32 Toast::wash() const {
 
 double Toast::natural_height(Typeface &type, double /*width*/) {
     const BLFont &face = type.at(400, Theme::fontSmall);
-    constexpr double room = WIDTH - 56.0;
+    constexpr double room = WIDTH - TEXT_MARGINS;
 
     double tall = wrap_height(type, face, _message.body, room);
 
@@ -175,7 +178,7 @@ void Toast::paint(const Painter &painter) {
     painter.round(_box, Theme::radius, Theme::alpha(wash(), here));
     painter.outline(_box, Theme::radius, 1.0, Theme::alpha(tone(), 0.42 * here));
 
-    const double room = _box.w - 56.0;
+    const double room = _box.w - TEXT_MARGINS;
     double y = _box.y + 13.0;
 
     if (!_message.title.empty()) {
@@ -183,15 +186,15 @@ void Toast::paint(const Painter &painter) {
 
         painter.circle(BLPoint{_box.x + 20.0, capitals(painter, face, y)}, 4.0, ink);
 
-        y += painter.paragraph(face, BLRect{_box.x + 31.0, y, room - 15.0, 0.0}, _message.title, ink) + 3.0;
+        y += painter.paragraph(face, BLRect{_box.x + 31.0, y, room, 0.0}, _message.title, ink) + 3.0;
 
         painter.paragraph(
-                painter.font(400, Theme::fontSmall), BLRect{_box.x + 31.0, y, room - 15.0, 0.0}, _message.body, text);
+                painter.font(400, Theme::fontSmall), BLRect{_box.x + 31.0, y, room, 0.0}, _message.body, text);
     } else {
         const BLFont &face = painter.font(400, Theme::fontSmall);
 
         painter.circle(BLPoint{_box.x + 20.0, capitals(painter, face, y)}, 4.0, ink);
-        painter.paragraph(face, BLRect{_box.x + 31.0, y, room - 15.0, 0.0}, _message.body, text);
+        painter.paragraph(face, BLRect{_box.x + 31.0, y, room, 0.0}, _message.body, text);
     }
 
     // Cut out of the frame's own shape, so the ends follow the corners instead of

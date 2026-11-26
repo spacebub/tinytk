@@ -162,6 +162,36 @@ std::vector<Fold> fold_once(Typeface &type, const BLFont &font, const std::strin
 
 }
 
+double folded_width(Typeface &type, const BLFont &font, const std::string_view run) {
+    const double gap = type.width_word(font, " ");
+    double widest = 0.0;
+    double line = 0.0;
+    bool first = true;
+    size_t at = 0;
+
+    while (at <= run.size()) {
+        const size_t end = run.find_first_of(" \n", at);
+        const std::string_view word = run.substr(at, end == std::string_view::npos ? std::string_view::npos : end - at);
+
+        line += (first ? 0.0 : gap) + type.width_word(font, word);
+        first = false;
+        widest = std::max(widest, line);
+
+        if (end == std::string_view::npos) {
+            break;
+        }
+
+        if (run[end] == '\n') {
+            line = 0.0;
+            first = true;
+        }
+
+        at = end + 1;
+    }
+
+    return widest;
+}
+
 double wrap_height(Typeface &type, const BLFont &font, const std::string_view run, const double room) {
     if (run.empty()) {
         return 0.0;

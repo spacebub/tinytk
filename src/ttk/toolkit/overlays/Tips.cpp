@@ -22,7 +22,7 @@ BLRect Tips::measure(const std::string &said) const {
     Typeface &type = root()->type();
     const BLFont &face = type.at(400, Theme::fontSmall);
 
-    const double wide = std::min(ROOM, static_cast<double>(type.width(face, said)));
+    const double wide = std::min(ROOM, folded_width(type, face, said));
     const double tall = wrap_height(type, face, said, wide);
 
     const double width = wide + 20.0;

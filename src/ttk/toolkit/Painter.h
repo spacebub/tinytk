@@ -39,6 +39,12 @@ struct Fold {
 //! The lines are kept in a cache shared by every caller, so copy them to keep them past the next call.
 const std::vector<Fold> &fold_spans(Typeface &type, const BLFont &font, std::string_view run, double room);
 
+//! Returns the width of the widest line of `run`, or 0 for an empty run. Lines end only at a newline.
+//!
+//! Each line is measured word by word, as \ref fold_spans() measures it. Measured as one run, a line can come
+//! out a hair narrower, and text given exactly that width would then break onto a second line.
+double folded_width(Typeface &type, const BLFont &font, std::string_view run);
+
 //! Returns the height of `run` wrapped by \ref fold_spans() at `room` pixels wide, or 0 for an empty run.
 double wrap_height(Typeface &type, const BLFont &font, std::string_view run, double room);
 

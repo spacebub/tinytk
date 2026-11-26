@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `folded_width` measures the widest line of a run the way `fold_spans` folds it
+
+### Fixed
+
+- Short tooltips no longer break onto a second line
+- A tooltip with a line break is as wide as its longest line, not all of its lines together
+- The text of a toast no longer runs past the bottom of the toast
+
 ## 1.17.0 - 2026-11-26
 
 ### Added
