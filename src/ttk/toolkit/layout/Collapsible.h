@@ -154,7 +154,7 @@ public:
         const double side = Glyphs::span(1.0F);
 
         Glyphs::draw(painter.context(),
-                     Glyphs::Glyph::Down,
+                     Glyphs::Glyph::Chevron,
                      BLPoint{head.x, head.y + ((head.h - side) / 2.0)},
                      1.0F,
                      _overHead ? palette.text : palette.faint,
@@ -352,7 +352,7 @@ public:
         const double side = Glyphs::span(WEIGHT);
 
         Glyphs::draw(painter.context(),
-                     Glyphs::Glyph::Down,
+                     Glyphs::Glyph::Chevron,
                      BLPoint{_box.x, _box.y + ((HEAD - side) / 2.0)},
                      WEIGHT,
                      _over ? Theme::palette().text : Theme::palette().faint,

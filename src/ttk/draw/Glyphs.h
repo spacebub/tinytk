@@ -80,6 +80,8 @@ enum class Glyph : std::uint8_t {
     Maximize,
     //! Two overlapping squares of a window's restore button.
     Restore,
+    //! Chevron pointing down, the mark of a list or section that opens.
+    Chevron,
     //! Number of built-in glyphs. Not a glyph.
     Count,
 };

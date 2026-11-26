@@ -93,6 +93,10 @@ constexpr std::array<Shape, static_cast<size_t>(Glyphs::Glyph::Count)> SHAPES = 
         {.outline = "M 6.5 1.8 L 6.5 12 M 2 7.6 L 6.5 12 L 11 7.6",
          .solid = nullptr, .box = 13.0F, .solidBox = 0.0F, .pen = 1.6F,});
 
+    set(Glyphs::Glyph::Chevron,
+        {.outline = "M 2.5 4.8 L 6.5 8.8 L 10.5 4.8",
+         .solid = nullptr, .box = 13.0F, .solidBox = 0.0F, .pen = 1.6F,});
+
     set(Glyphs::Glyph::System,
         {.outline = "M 11.9 7 A 4.9 4.9 0 1 1 2.1 7 A 4.9 4.9 0 1 1 11.9 7",
          .solid = "M 7 11.9 A 4.9 4.9 0 0 1 7 2.1 Z", .box = 14.0F, .solidBox = 13.0F, .pen = PEN,});

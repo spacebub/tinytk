@@ -568,7 +568,7 @@ void Select::paint(const Painter &painter) {
     const double side = Glyphs::span(weight);
 
     Glyphs::draw(painter.context(),
-                 Glyphs::Glyph::Down,
+                 Glyphs::Glyph::Chevron,
                  BLPoint{_frame.x + _frame.w - 12.0 - side, _frame.y + ((_frame.h - side) / 2.0)},
                  weight,
                  Theme::alpha(open() ? palette.accent : palette.faint, dim),

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Glyph::Chevron`, a chevron pointing down
+
+### Changed
+
+- `Select` and the collapsible panels mark that they open with a chevron in place of an arrow
+
 ## 1.16.0 - 2026-11-26
 
 ### Added
