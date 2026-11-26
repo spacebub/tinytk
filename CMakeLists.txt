@@ -22,6 +22,7 @@ option(TTK_EXAMPLES "Build the example programs" ${PROJECT_IS_TOP_LEVEL})
 option(TTK_BENCHMARKS "Build the benchmark suite in bench/" OFF)
 option(TTK_TESTS "Build headless rendering correctness tests" OFF)
 option(TTK_SANITIZE "Build with the address and undefined sanitizers" OFF)
+option(TTK_OFFSCREEN "Build the SDL offscreen video driver, for headless runs" OFF)
 
 # Where SDL builds a Wayland video driver.
 if (UNIX AND NOT APPLE AND NOT ANDROID)

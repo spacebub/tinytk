@@ -70,3 +70,5 @@ runs clang-tidy over the sources with the checks in `.clang-tidy`.
 
 `TTK_TESTS=ON` builds headless rendering correctness checks. Run them with
 `ctest --test-dir build --output-on-failure`.
+
+`TTK_OFFSCREEN=ON` builds the SDL offscreen video driver, for headless runs.

@@ -368,6 +368,277 @@ TEST_F(Grid, OffsetsOfABackwardDropAcrossRows) {
     EXPECT_EQ(where[1].y, 0.0);
 }
 
+// Sections of 3, 0 and 4 cells under 20 pixel headers. Headers stand at y 55, 145 and 165, the cells of the
+// first section at y 75 and those of the last at 185.
+class Sections : public ::testing::Test {
+protected:
+    void SetUp() override {
+        ttk::ReorderGrid::Metrics headed = SMALL;
+
+        headed.header = 20.0;
+        grid.set_metrics(headed);
+        grid.place({100, 50, 400, 300});
+        grid.set_sections({{3}, {0}, {4}});
+    }
+
+    void carry_to(const int from, const double x, const double y) {
+        grid.grabbed(from, grid.cell_x(from) + 10.0, grid.cell_y(from) + 10.0);
+        grid.carried(7, x, y);
+    }
+
+    ttk::Widget page;
+    ttk::ReorderGrid grid{&page, SMALL};
+};
+
+TEST_F(Grid, NoSectionsHaveNoTargetSection) {
+    grid.grabbed(1, grid.cell_x(1), grid.cell_y(1));
+    grid.carried(8, grid.cell_x(5), grid.cell_y(5));
+
+    EXPECT_EQ(grid.target_section(), -1);
+    EXPECT_EQ(grid.target_place(), -1);
+    EXPECT_EQ(grid.height(true), 5.0);
+}
+
+TEST_F(Sections, HeadersStandAboveTheirCells) {
+    EXPECT_EQ(grid.header(0).x, 110.0);
+    EXPECT_EQ(grid.header(0).y, 55.0);
+    EXPECT_EQ(grid.header(0).w, 380.0);
+    EXPECT_EQ(grid.header(0).h, 20.0);
+    EXPECT_EQ(grid.header(1).y, 145.0);
+    EXPECT_EQ(grid.header(2).y, 165.0) << "an empty section is not its header alone";
+}
+
+TEST_F(Sections, EachSectionStartsANewRow) {
+    EXPECT_EQ(grid.cell_x(0), 110.0);
+    EXPECT_EQ(grid.cell_y(0), 75.0);
+    EXPECT_EQ(grid.cell_x(2), 304.0);
+    EXPECT_EQ(grid.cell_y(2), 75.0);
+    EXPECT_EQ(grid.cell_x(3), 110.0);
+    EXPECT_EQ(grid.cell_y(3), 185.0);
+    EXPECT_EQ(grid.cell_x(6), 401.0);
+    EXPECT_EQ(grid.cell_y(6), 185.0);
+}
+
+TEST_F(Sections, TheAdderFollowsTheLastSection) {
+    EXPECT_EQ(grid.cell_x(7), 110.0);
+    EXPECT_EQ(grid.cell_y(7), 255.0);
+    EXPECT_EQ(grid.height(false), 205.0);
+    EXPECT_EQ(grid.height(true), 275.0);
+}
+
+TEST_F(Sections, ClearingTheSectionsRestoresOneRun) {
+    grid.set_sections({});
+
+    EXPECT_EQ(grid.cell_x(4), 110.0);
+    EXPECT_EQ(grid.cell_y(4), 125.0);
+    EXPECT_EQ(grid.height(false), 5.0);
+}
+
+TEST_F(Sections, GrabbedTargetsItsOwnPlace) {
+    grid.grabbed(4, grid.cell_x(4), grid.cell_y(4));
+
+    EXPECT_EQ(grid.target(), 4);
+    EXPECT_EQ(grid.target_section(), 2);
+    EXPECT_EQ(grid.target_place(), 1);
+}
+
+TEST_F(Sections, DragWithinASection) {
+    carry_to(3, 304.0 + 10.0, 185.0 + 10.0);
+
+    EXPECT_EQ(grid.target(), 5);
+    EXPECT_EQ(grid.target_section(), 2);
+    EXPECT_EQ(grid.target_place(), 2);
+    EXPECT_EQ(grid.slot(4), 3);
+    EXPECT_EQ(grid.slot(5), 4);
+    EXPECT_EQ(grid.header(2).y, 165.0);
+}
+
+TEST_F(Sections, DragForwardIntoAnotherSection) {
+    carry_to(1, 207.0 + 10.0, 185.0 + 10.0);
+
+    ASSERT_EQ(grid.target_section(), 2);
+    EXPECT_EQ(grid.target_place(), 1);
+    EXPECT_EQ(grid.target(), 3);
+
+    // The first section closes its gap and the last one opens a gap after its first cell.
+    EXPECT_EQ(grid.cell_x(grid.slot(2)), 207.0);
+    EXPECT_EQ(grid.cell_y(grid.slot(2)), 75.0);
+    EXPECT_EQ(grid.cell_x(grid.slot(3)), 110.0);
+    EXPECT_EQ(grid.cell_y(grid.slot(3)), 185.0);
+    EXPECT_EQ(grid.cell_x(grid.slot(4)), 304.0);
+    EXPECT_EQ(grid.cell_x(grid.slot(6)), 110.0);
+    EXPECT_EQ(grid.cell_y(grid.slot(6)), 255.0) << "the last section did not grow a row";
+}
+
+TEST_F(Sections, DragBackwardIntoAnotherSection) {
+    carry_to(6, 110.0 + 10.0, 75.0 + 10.0);
+
+    ASSERT_EQ(grid.target_section(), 0);
+    EXPECT_EQ(grid.target_place(), 0);
+    EXPECT_EQ(grid.target(), 0);
+    EXPECT_EQ(grid.cell_x(grid.slot(2)), 401.0);
+    EXPECT_EQ(grid.cell_y(grid.slot(2)), 75.0);
+    EXPECT_EQ(grid.cell_x(grid.slot(3)), 110.0);
+    EXPECT_EQ(grid.cell_y(grid.slot(3)), 185.0);
+}
+
+TEST_F(Sections, TheHeaderOfAnEmptySectionTakesTheItem) {
+    carry_to(1, 300.0, 145.0 + 10.0);
+
+    ASSERT_EQ(grid.target_section(), 1);
+    EXPECT_EQ(grid.target_place(), 0);
+    EXPECT_EQ(grid.target(), 2);
+    EXPECT_EQ(grid.slot(2), 1);
+    EXPECT_EQ(grid.cell_x(2), 110.0);
+    EXPECT_EQ(grid.cell_y(2), 165.0) << "the empty section grew no row for the item";
+    EXPECT_EQ(grid.header(2).y, 235.0);
+    EXPECT_EQ(grid.height(false), 275.0);
+
+    grid.carried(7, 300.0, 145.0 + 10.0);
+
+    EXPECT_EQ(grid.target_section(), 1) << "the same pointer moved the target";
+}
+
+TEST_F(Sections, TheEndOfASectionTakesTheItem) {
+    carry_to(4, 401.0 + 10.0, 75.0 + 10.0);
+
+    ASSERT_EQ(grid.target_section(), 0);
+    EXPECT_EQ(grid.target_place(), 3);
+    EXPECT_EQ(grid.target(), 3);
+    EXPECT_EQ(grid.cell_x(3), 401.0);
+    EXPECT_EQ(grid.cell_x(grid.slot(3)), 110.0);
+    EXPECT_EQ(grid.cell_y(grid.slot(3)), 185.0);
+
+    grid.carried(7, 300.0, 55.0 + 10.0);
+
+    EXPECT_EQ(grid.target_place(), 3) << "a header did not take the item at the end";
+}
+
+TEST_F(Sections, MovingToTheNextSectionCanKeepTheIndex) {
+    carry_to(2, 110.0 + 10.0, 185.0 + 10.0);
+
+    EXPECT_EQ(grid.target(), 2);
+    EXPECT_EQ(grid.target_section(), 2);
+    EXPECT_EQ(grid.cell_y(2), 185.0);
+}
+
+TEST_F(Sections, LeavingASectionReflowsItsRows) {
+    grid.set_sections({{5}, {2}});
+
+    ASSERT_EQ(grid.header(1).y, 215.0);
+
+    carry_to(4, 401.0 + 10.0, 215.0 + 10.0);
+
+    ASSERT_EQ(grid.target_section(), 1);
+    EXPECT_EQ(grid.header(1).y, 145.0) << "the first section kept the row it lost";
+    EXPECT_EQ(grid.target_place(), 2);
+    EXPECT_EQ(grid.height(false), 185.0);
+
+    grid.carried(7, 401.0 + 10.0, 215.0 + 10.0);
+
+    EXPECT_EQ(grid.target_section(), 1) << "the same pointer moved the target";
+    EXPECT_EQ(grid.target_place(), 2);
+}
+
+TEST_F(Sections, AFarJumpSettlesOnTheSectionUnderThePointer) {
+    grid.set_sections({{5}, {2}, {3}});
+
+    ASSERT_EQ(grid.header(2).y, 305.0);
+
+    carry_to(4, 110.0 + 10.0, 240.0);
+
+    EXPECT_EQ(grid.target_section(), 2) << "the home section lost a row and moved the last header up";
+    EXPECT_EQ(grid.header(2).y, 235.0);
+    EXPECT_EQ(grid.target_place(), 3);
+    EXPECT_EQ(grid.target(), 9);
+}
+
+// The middle section is folded. Its two cells are not shown, so seven cells are.
+class Closed : public Sections {
+protected:
+    void SetUp() override {
+        Sections::SetUp();
+
+        grid.set_sections({{3}, {.cells = 2, .closed = true}, {4}});
+    }
+};
+
+TEST_F(Closed, AClosedSectionIsItsHeaderAlone) {
+    EXPECT_EQ(grid.header(1).y, 145.0);
+    EXPECT_EQ(grid.header(2).y, 165.0);
+    EXPECT_EQ(grid.cell_y(3), 185.0);
+}
+
+TEST_F(Closed, ADropOnAClosedHeaderOpensNoCell) {
+    std::vector<Slid> cards(7);
+    std::vector<Slid *> held;
+
+    for (Slid &card : cards) {
+        held.push_back(&card);
+    }
+
+    carry_to(1, 300.0, 145.0 + 10.0);
+
+    ASSERT_EQ(grid.target_section(), 1);
+    EXPECT_EQ(grid.target_place(), 2) << "the item does not land at the end of the section";
+    EXPECT_EQ(grid.target(), 6);
+    EXPECT_EQ(grid.header(2).y, 165.0) << "the closed section grew";
+    EXPECT_EQ(grid.height(false), 205.0);
+
+    // The cells after the origin close up.
+    EXPECT_EQ(grid.slot(2), 1);
+    EXPECT_EQ(grid.cell_x(grid.slot(3)), 110.0);
+    EXPECT_EQ(grid.cell_y(grid.slot(3)), 185.0);
+    EXPECT_EQ(grid.slot(6), 5);
+    EXPECT_EQ(grid.offsets(held).size(), 7U);
+}
+
+TEST_F(Closed, LeavingAClosedHeaderOpensTheCellAgain) {
+    carry_to(1, 300.0, 145.0 + 10.0);
+    grid.carried(7, 110.0 + 10.0, 185.0 + 10.0);
+
+    ASSERT_EQ(grid.target_section(), 2);
+    EXPECT_EQ(grid.target_place(), 0);
+    EXPECT_EQ(grid.target(), 2);
+    EXPECT_EQ(grid.cell_x(grid.slot(3)), 207.0);
+    EXPECT_EQ(grid.cell_y(grid.slot(3)), 185.0);
+    EXPECT_EQ(grid.cell_y(grid.slot(6)), 255.0);
+}
+
+TEST_F(Sections, OffsetsHoldAcrossSections) {
+    std::vector<Slid> cards{{0, 0}, {1, 1}, {2, 2}, {3, 3}, {4, 4}, {5, 5}, {6, 6}};
+    std::vector<Slid *> held;
+
+    held.reserve(cards.size());
+
+    for (Slid &card : cards) {
+        held.push_back(&card);
+    }
+
+    carry_to(1, 207.0 + 14.0, 185.0 + 17.0);
+
+    ASSERT_EQ(grid.target(), 3);
+
+    const std::vector<BLPoint> where = grid.offsets(held);
+
+    ASSERT_EQ(where.size(), 7U);
+    EXPECT_EQ(where[1].x, 2.0);
+    EXPECT_EQ(where[2].x, 3.0);
+    EXPECT_EQ(where[3].x, 5.0) << "the carried item is not drawn at the pointer";
+    EXPECT_EQ(where[3].y, 8.0);
+    EXPECT_EQ(where[4].x, 4.0);
+}
+
+TEST_F(Sections, LandedRestoresTheSections) {
+    carry_to(1, 300.0, 145.0 + 10.0);
+    grid.landed();
+
+    EXPECT_EQ(grid.target_section(), -1);
+    EXPECT_EQ(grid.target_place(), -1);
+    EXPECT_EQ(grid.header(2).y, 165.0);
+    EXPECT_EQ(grid.cell_y(3), 185.0);
+}
+
 TEST(ReorderGrid, CarriedWakesThePage) {
     tests::Canvas canvas;
     ttk::Widget *page = canvas.root().content()->add(std::make_unique<ttk::Widget>());

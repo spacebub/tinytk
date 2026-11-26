@@ -11,6 +11,7 @@
 
 #include "ttk/draw/Glyphs.h"
 #include "ttk/draw/Typeface.h"
+#include "ttk/system/Text.h"
 #include "ttk/toolkit/Root.h"
 #include "ttk/toolkit/controls/Label.h"
 #include "ttk/toolkit/controls/Select.h"
@@ -55,6 +56,7 @@ public:
     Options(std::vector<std::string> options,
             std::vector<std::string> badges,
             std::vector<bool> disabled,
+            const std::vector<Select::Heading> &headings,
             std::string placeholder,
             const int current,
             const bool clearable,
@@ -70,6 +72,10 @@ public:
         cursor = Cursor::Pointer;
 
         _scroll = append(std::make_unique<Scroll>());
+
+        if (!headings.empty()) {
+            map_rows(headings);
+        }
     }
 
     // The select keeps focus and drives the list from the keyboard.
@@ -77,14 +83,16 @@ public:
 
     // Opens on the picked option.
     void settle() const {
-        const int shift = _clearable ? 1 : 0;
+        const auto found = std::ranges::find(_rows, _current);
+        const int row =
+                found == _rows.end() ? _current + (_clearable ? 1 : 0) : static_cast<int>(found - _rows.begin());
 
-        _scroll->scroll_to(((_current + shift) * ROW) - _scroll->box().h + ROW);
+        _scroll->scroll_to((row * ROW) - _scroll->box().h + ROW);
     }
 
     void arrange(Typeface &type) override {
         _scroll->place(BLRect{_box.x + 5.0, _box.y + 5.0, _box.w - 10.0, _box.h - 10.0}, type);
-        _scroll->set_reach(static_cast<double>(_options.size() + (_clearable ? 1 : 0)) * ROW);
+        _scroll->set_reach(static_cast<double>(rows()) * ROW);
     }
 
     void paint(const Painter &painter) override {
@@ -95,10 +103,9 @@ public:
 
         painter.push(BLRect{_box.x + 5.0, _box.y + 5.0, _box.w - 10.0, _box.h - 10.0});
 
-        const int shift = _clearable ? 1 : 0;
         const double top = _box.y + 5.0 - _scroll->offset();
 
-        for (size_t row = 0; row < _options.size() + shift; ++row) {
+        for (size_t row = 0; row < rows(); ++row) {
             const BLRect line{_box.x + 5.0,
                               top + (static_cast<double>(row) * ROW),
                               _box.w - 10.0 - (_scroll->scrollable() ? Theme::lane : 0.0),
@@ -108,7 +115,22 @@ public:
                 continue;
             }
 
-            const int at = static_cast<int>(row) - shift;
+            const int at = option_at(row);
+
+            if (at < -1) {
+                const BLFont &small = painter.font(600, Theme::fontTiny);
+                const std::string &heading = painter.type().elide(
+                        small, _headings[static_cast<size_t>(-2 - at)], static_cast<float>(line.w - 20.0), 0.9F);
+
+                painter.tracked(small,
+                                BLPoint{line.x + 10.0, painter.baseline(small, line) - small.metrics().ascent + 4.0},
+                                heading,
+                                palette.faint,
+                                0.9);
+
+                continue;
+            }
+
             const bool picked = at == _current;
             const bool disabled = disabled_at(_disabled, at);
             const bool lit = picked && !disabled;
@@ -188,41 +210,75 @@ public:
     [[nodiscard]] Cursor cursor_at(double /*x*/, const double y) const override {
         const int row = row_at(y);
 
-        return row >= 0 && disabled_at(_disabled, row - (_clearable ? 1 : 0)) ? Cursor::Default : cursor;
+        return row >= 0 && unpicked(option_at(static_cast<size_t>(row))) ? Cursor::Default : cursor;
     }
 
     void release(const Pointer &at) override {
         const int row = row_at(at.y);
-        const int shift = _clearable ? 1 : 0;
 
-        if (row < 0 || !_chose || disabled_at(_disabled, row - shift)) {
+        if (row < 0 || !_chose) {
+            return;
+        }
+
+        const int option = option_at(static_cast<size_t>(row));
+
+        if (unpicked(option)) {
             return;
         }
 
         // Copied out: choosing closes the list, which frees the callable.
         const std::function<void(int)> fire = _chose;
 
-        fire(row - shift);
+        fire(option);
     }
 
     // How tall the whole list wants to be.
-    static double height_of(const size_t options, const bool clearable) {
-        const int rows = std::min(static_cast<int>(options) + (clearable ? 1 : 0), SHOWN);
+    [[nodiscard]] double height() const {
+        const int shown = std::min(static_cast<int>(rows()), SHOWN);
 
-        return std::max(44.0, (rows * ROW) + 10.0);
+        return std::max(44.0, (shown * ROW) + 10.0);
     }
 
 private:
+    // Rows are counted unless headings are mixed in. Then each row holds its option, -1 for the placeholder
+    // and -2 - n for heading n.
+    void map_rows(const std::vector<Select::Heading> &headings) {
+        if (_clearable) {
+            _rows.push_back(-1);
+        }
+
+        auto next = headings.begin();
+
+        for (int at = 0; std::cmp_less(at, _options.size()); ++at) {
+            for (; next != headings.end() && next->before <= at; ++next) {
+                _rows.push_back(-2 - static_cast<int>(_headings.size()));
+                _headings.push_back(Text::upper(next->text));
+            }
+
+            _rows.push_back(at);
+        }
+    }
+
+    [[nodiscard]] size_t rows() const { return _rows.empty() ? _options.size() + (_clearable ? 1 : 0) : _rows.size(); }
+
+    [[nodiscard]] int option_at(const size_t row) const {
+        return _rows.empty() ? static_cast<int>(row) - (_clearable ? 1 : 0) : _rows[row];
+    }
+
+    [[nodiscard]] bool unpicked(const int option) const { return option < -1 || disabled_at(_disabled, option); }
+
     [[nodiscard]] int row_at(const double y) const {
         const double top = _box.y + 5.0 - _scroll->offset();
         const int row = static_cast<int>((y - top) / ROW);
 
-        return row >= 0 && std::cmp_less(row, _options.size() + (_clearable ? 1 : 0)) ? row : -1;
+        return row >= 0 && std::cmp_less(row, rows()) ? row : -1;
     }
 
     std::vector<std::string> _options;
     std::vector<std::string> _badges;
     std::vector<bool> _disabled;
+    std::vector<int> _rows;
+    std::vector<std::string> _headings;
     std::string _placeholder;
 
     int _current = -1;
@@ -286,6 +342,10 @@ void Select::set_disabled(std::vector<bool> disabled) {
     invalidate();
 }
 
+void Select::set_headings(std::vector<Heading> headings) {
+    _headings = std::move(headings);
+}
+
 void Select::set_current(const int index) {
     if (_current == index) {
         return;
@@ -330,20 +390,18 @@ void Select::show() {
         return;
     }
 
-    const double tall = Options::height_of(_options.size(), _clearable);
-    const bool below = _frame.y + _frame.h + 4.0 + tall <= root()->height();
+    auto made = std::make_unique<Options>(
+            _options, _badges, _disabled, _headings, _placeholder, _current, _clearable, [this](const int index) {
+                close();
 
-    auto made =
-            std::make_unique<Options>(
-                    _options, _badges, _disabled, _placeholder, _current, _clearable, [this](const int index) {
-                        close();
-
-                        if (_selected) {
-                            _selected(index);
-                        }
-                    });
+                if (_selected) {
+                    _selected(index);
+                }
+            });
 
     const Options *raw = made.get();
+    const double tall = raw->height();
+    const bool below = _frame.y + _frame.h + 4.0 + tall <= root()->height();
 
     _list = root()->layer(Root::POPUPS)->add(std::move(made));
 

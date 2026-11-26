@@ -127,6 +127,37 @@ TEST_F(SwitchTest, NaturalHeightIsAControlWhateverIsFixed) {
     EXPECT_DOUBLE_EQ(made.natural_height(tests::fonts(), 100.0), ttk::Theme::control);
 }
 
+TEST_F(SwitchTest, ACompactSwitchIsSmaller) {
+    ttk::MultistateSwitch made(nullptr);
+
+    EXPECT_EQ(made.compact(), &made);
+
+    made.set_options(choices());
+
+    ttk::Typeface &type = tests::fonts();
+
+    EXPECT_DOUBLE_EQ(made.natural_height(type, 100.0), ttk::Theme::controlSmall);
+    EXPECT_NEAR(made.natural_width(type), 8.0 + word("Low") + word("Medium") + word("High") + (3 * 24.0), 1e-3);
+
+    made.compact(false);
+
+    EXPECT_DOUBLE_EQ(made.natural_height(type, 100.0), ttk::Theme::control);
+}
+
+TEST_F(SwitchTest, ACompactSwitchHitsItsNarrowerLanes) {
+    auto made = std::make_unique<ttk::MultistateSwitch>([this](const int value) { picked.push_back(value); });
+
+    made->compact()->set_options(choices());
+    control = controls::mount(canvas, std::move(made), BLRect{BOX.x, BOX.y, BOX.w, ttk::Theme::controlSmall});
+
+    const double second = BOX.x + 4.0 + word("Low") + 24.0;
+
+    controls::click(canvas.root(), second + 2.0, BOX.y + 16.0);
+    controls::click(canvas.root(), second - 2.0, BOX.y + 16.0);
+
+    EXPECT_EQ(picked, (std::vector<int>{20, 10}));
+}
+
 TEST_F(SwitchTest, ClickingAWordReportsItsValue) {
     make();
     click_lane(1);

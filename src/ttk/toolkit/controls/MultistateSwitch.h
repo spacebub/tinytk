@@ -58,14 +58,20 @@ public:
     //! width from the left edge, and returns this. \ref natural_width() is the same either way.
     MultistateSwitch *fill(bool value = true);
 
+    //! Selects the small variant, with a lower height, narrower lanes and a smaller badge dot, and returns
+    //! this. It neither repaints nor asks for a new layout, so it is meant to be chained at construction.
+    MultistateSwitch *compact(bool value = true);
+
     //! Returns the value last given to \ref set_current(), or nothing before the first call.
     [[nodiscard]] std::optional<int> current() const { return _current; }
 
     //! Returns \ref fixedWidth when it is set, otherwise the width of all words with their padding.
     double natural_width(Typeface &type) override;
 
-    //! Returns \ref Theme::control. \ref fixedHeight is ignored.
-    double natural_height(Typeface & /*type*/, double /*width*/) override { return Theme::control; }
+    //! Returns \ref Theme::control, or \ref Theme::controlSmall when compact. \ref fixedHeight is ignored.
+    double natural_height(Typeface & /*type*/, double /*width*/) override {
+        return _compact ? Theme::controlSmall : Theme::control;
+    }
 
     //! Moves the marker onto the current choice without animating, unless a slide is in progress. Removes
     //! the marker when no choice has the current value.
@@ -113,6 +119,7 @@ private:
     Anim::Tween _markWidth;
     bool _marked = false;
     bool _fill = false;
+    bool _compact = false;
 };
 }
 

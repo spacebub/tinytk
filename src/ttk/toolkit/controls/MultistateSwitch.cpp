@@ -81,8 +81,15 @@ MultistateSwitch *MultistateSwitch::fill(const bool value) {
     return this;
 }
 
+MultistateSwitch *MultistateSwitch::compact(const bool value) {
+    _compact = value;
+
+    return this;
+}
+
 void MultistateSwitch::measure_lanes(Typeface &type) {
     const BLFont &face = type.at(400, Theme::fontBody);
+    const double padding = _compact ? 24.0 : 34.0;
     const double share = _options.empty() ? 0.0 : std::max(0.0, _box.w - 8.0) / static_cast<double>(_options.size());
 
     double x = _box.x + 4.0;
@@ -90,7 +97,7 @@ void MultistateSwitch::measure_lanes(Typeface &type) {
     _lanes.clear();
 
     for (const Choice &option : _options) {
-        const double wide = _fill ? share : type.width(face, option.label) + 34.0;
+        const double wide = _fill ? share : type.width(face, option.label) + padding;
 
         _lanes.emplace_back(x, _box.y + 4.0, wide, _box.h - 8.0);
 
@@ -104,10 +111,11 @@ double MultistateSwitch::natural_width(Typeface &type) {
     }
 
     const BLFont &face = type.at(400, Theme::fontBody);
+    const double padding = _compact ? 24.0 : 34.0;
     double total = 8.0;
 
     for (const Choice &option : _options) {
-        total += type.width(face, option.label) + 34.0;
+        total += type.width(face, option.label) + padding;
     }
 
     return total;
@@ -160,7 +168,10 @@ void MultistateSwitch::paint(const Painter &painter) {
         painter.label(painter.font(active ? 600 : 400, Theme::fontBody), lane, Align::Centre, _options[at].label, ink);
 
         if (_options[at].badge) {
-            painter.circle(BLPoint{lane.x + lane.w - 11.0, lane.y + 10.0}, 3.0, palette.accent);
+            painter.circle(_compact ? BLPoint{lane.x + lane.w - 8.0, lane.y + 7.0}
+                                    : BLPoint{lane.x + lane.w - 11.0, lane.y + 10.0},
+                           _compact ? 2.5 : 3.0,
+                           palette.accent);
         }
     }
 }

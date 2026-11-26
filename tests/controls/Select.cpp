@@ -6,6 +6,7 @@
  * Authors:
  *	spacebub <spacebubs@proton.me>
  */
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -807,5 +808,134 @@ TEST_F(SelectTest, ADisabledRowTakesNoHoverTint) {
     canvas.full();
 
     EXPECT_NE(controls::pixels_in(canvas, below), idle) << "an enabled row took no tint either";
+}
+
+TEST_F(SelectTest, HeadingsAreRowsInFrontOfTheirOptions) {
+    make(2);
+    select->set_headings({{.before = 0, .text = "First"}, {.before = 1, .text = "Second"}});
+    click_frame();
+
+    EXPECT_DOUBLE_EQ(list()->box().h, (4 * ROW) + 10.0);
+
+    click_row(3);
+
+    EXPECT_EQ(picked, (std::vector<int>{1}));
+}
+
+TEST_F(SelectTest, AHeadingCannotBePicked) {
+    make(3);
+    select->set_headings({{.before = 1, .text = "Second"}});
+    click_frame();
+
+    const BLRect box = list()->box();
+
+    EXPECT_EQ(list()->cursor_at(box.x + 40.0, box.y + 5.0 + ROW + (ROW / 2.0)), ttk::Cursor::Default);
+
+    click_row(1);
+
+    EXPECT_TRUE(picked.empty());
+    EXPECT_TRUE(select->open()) << "a click on a heading closed the list";
+
+    click_row(2);
+
+    EXPECT_EQ(picked, (std::vector<int>{1}));
+}
+
+TEST_F(SelectTest, HeadingsFollowThePlaceholderRow) {
+    make(2);
+    select->clearable();
+    select->set_headings({{.before = 0, .text = "All"}});
+    click_frame();
+    click_row(0);
+    click_frame();
+    click_row(2);
+
+    EXPECT_EQ(picked, (std::vector<int>{-1, 0}));
+}
+
+TEST_F(SelectTest, AHeadingTakesNoHoverTint) {
+    make(3);
+    select->set_headings({{.before = 1, .text = "Second"}});
+    click_frame();
+    canvas.root().motion(390.0, 230.0);
+    settle_animations();
+    canvas.full();
+
+    const BLRect box = list()->box();
+    const BLRectI row{static_cast<int>(box.x + 5.0),
+                      static_cast<int>(box.y + 5.0 + ROW),
+                      static_cast<int>(box.w - 10.0),
+                      static_cast<int>(ROW)};
+    const std::vector<std::uint32_t> still = controls::pixels_in(canvas, row);
+
+    canvas.root().motion(box.x + 40.0, box.y + 5.0 + ROW + (ROW / 2.0));
+    canvas.full();
+
+    EXPECT_EQ(controls::pixels_in(canvas, row), still);
+}
+
+TEST_F(SelectTest, KeysStepOverHeadings) {
+    make(3);
+    select->set_headings({{.before = 1, .text = "Second"}});
+    select->set_current(0);
+
+    EXPECT_TRUE(select->key(key(Code::Down)));
+    EXPECT_EQ(picked, (std::vector<int>{1}));
+}
+
+TEST_F(SelectTest, HeadingsCountTowardTheNineRows) {
+    make(8);
+    select->set_headings({{.before = 0, .text = "First"}, {.before = 4, .text = "Second"}});
+    click_frame();
+
+    EXPECT_DOUBLE_EQ(list()->box().h, (9 * ROW) + 10.0);
+}
+
+TEST_F(SelectTest, AHeadingPastTheLastOptionIsNotShown) {
+    make(2);
+    select->set_headings({{.before = 2, .text = "None"}});
+    click_frame();
+
+    EXPECT_DOUBLE_EQ(list()->box().h, (2 * ROW) + 10.0);
+}
+
+TEST_F(SelectTest, TheListOpensScrolledToTheCurrentOptionPastHeadings) {
+    make(20);
+    select->set_headings({{.before = 0, .text = "First"}, {.before = 5, .text = "Second"}});
+    select->set_current(15);
+    click_frame();
+
+    const BLRect box = list()->box();
+
+    controls::click(canvas.root(), box.x + 40.0, box.y + box.h - 5.0 - (ROW / 2.0));
+
+    EXPECT_EQ(picked, (std::vector<int>{15}));
+}
+
+TEST_F(SelectTest, TheFieldShowsNoHeading) {
+    make();
+    select->set_current(0);
+
+    const std::vector<std::uint32_t> plain = field_pixels();
+
+    select->set_headings({{.before = 0, .text = "First"}});
+
+    EXPECT_EQ(field_pixels(), plain);
+}
+
+TEST_F(SelectTest, ALongHeadingIsElidedBeforeThePadding) {
+    make(3, "Port", BLRect{20, 10, 200, 80});
+    select->set_headings({{.before = 0, .text = "Final Doom Plutonia Exp"}});
+    click_frame();
+    canvas.full();
+
+    // The last 10 pixels of the row are its right padding.
+    const BLRect box = list()->box();
+    const std::vector<std::uint32_t> padding = controls::pixels_in(
+            canvas,
+            BLRectI{static_cast<int>(box.x + box.w - 15.0), static_cast<int>(box.y + 5.0), 10, static_cast<int>(ROW)});
+
+    ASSERT_GE(box.y, 0.0);
+    EXPECT_EQ(std::ranges::count(padding, padding.front()), std::ssize(padding)) << "the heading ran past the row";
 }
 }

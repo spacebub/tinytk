@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `ReorderGrid::set_sections` splits the cells into sections, each under a header strip the owner
+  paints. A drag carries a cell into another section, and a closed section takes it without opening
+  a cell
+- `Select::set_headings` puts rows in the open list that name the options below them
+- `MultistateSwitch::compact` draws the switch at the small control height
+- `TTK_OFFSCREEN` builds the SDL offscreen video driver, for headless runs
+
 ## 1.15.1 - 2026-11-23
 
 ### Added

@@ -30,6 +30,14 @@ namespace ttk {
 //! callback, and the owner calls \ref set_current() to accept it.
 class Select : public Box {
 public:
+    //! A heading row of the open list.
+    struct Heading {
+        //! Index of the option the heading is drawn in front of.
+        int before = 0;
+        //! Text of the heading, drawn upper cased.
+        std::string text;
+    };
+
     //! Creates a select with the caption `label`, hidden when empty, that reports picks to `selected`.
     //!
     //! `selected` is called with the index of the option picked from the list or stepped to with the arrow
@@ -60,6 +68,14 @@ public:
     //! with no entry, because `disabled` is shorter than the options, can be picked. The placeholder row of a
     //! \ref clearable() select is never disabled. A list already open keeps the flags it was opened with.
     void set_disabled(std::vector<bool> disabled);
+
+    //! Sets the headings of the open list, ordered by \ref Heading::before.
+    //!
+    //! A heading is a small faint row in front of the option at its index. It cannot be picked, takes no hover
+    //! tint and ignores a click. Option indexes, \ref current() and the arrow keys do not count it, but the
+    //! 9 row limit of the list does. The field never shows a heading, and one past the last option is not
+    //! shown. A list already open keeps the headings it was opened with.
+    void set_headings(std::vector<Heading> headings);
 
     //! Sets the index of the option shown in the field without calling the `selected` callback.
     //!
@@ -134,6 +150,7 @@ private:
     std::vector<std::string> _options;
     std::vector<std::string> _badges;
     std::vector<bool> _disabled;
+    std::vector<Heading> _headings;
 
     std::string _placeholder = "(Default)";
 

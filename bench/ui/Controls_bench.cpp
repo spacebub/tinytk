@@ -507,4 +507,26 @@ void Select_open_close(benchmark::State &state) {
 }
 
 BENCHMARK(Select_open_close);
+
+void Select_open_close_headings(benchmark::State &state) {
+    auto held = select(64);
+
+    held->set_headings(
+            {{.before = 0, .text = "Doom"}, {.before = 20, .text = "Heretic"}, {.before = 40, .text = "Hexen"}});
+
+    ttk::Select *made = bench::mount(sheet(), std::move(held), 280.0);
+    const ttk::Pointer at{.x = made->box().w / 2.0, .y = made->box().h - 16.0};
+
+    for ([[maybe_unused]] auto step : state) {
+        benchmark::DoNotOptimize(made->press(at));
+
+        made->release(at);
+
+        benchmark::DoNotOptimize(made->open());
+
+        made->close();
+    }
+}
+
+BENCHMARK(Select_open_close_headings);
 }
