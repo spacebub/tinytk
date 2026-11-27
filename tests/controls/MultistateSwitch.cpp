@@ -404,6 +404,29 @@ TEST_F(SwitchTest, TheSlideEnds) {
     EXPECT_FALSE(canvas.root().busy());
 }
 
+TEST_F(SwitchTest, AMarkerSlidingWhileTheSwitchMovesStaysInside) {
+    constexpr double SHIFT = 100.0;
+
+    make();
+    control->set_current(10);
+    settle();
+    control->set_current(30);
+    canvas.frame_at(canvas.root().now() + 0.01);
+    static_cast<controls::Holder *>(control->parent())->spot.x += SHIFT;
+    canvas.root().relayout();
+    canvas.frame_at(canvas.root().now() + 0.01);
+
+    const BLRectI left{
+            static_cast<int>(BOX.x), static_cast<int>(BOX.y), static_cast<int>(SHIFT), static_cast<int>(BOX.h)};
+
+    EXPECT_EQ(controls::count_near(canvas, left, ttk::Theme::palette().accentSoft, 4), 0)
+            << "the marker was drawn where the switch used to be";
+
+    settle();
+
+    EXPECT_TRUE(canvas.matches_full());
+}
+
 TEST_F(SwitchTest, AValueNoChoiceHasRemovesTheMarker) {
     make();
     control->set_current(20);

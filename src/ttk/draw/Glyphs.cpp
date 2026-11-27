@@ -343,11 +343,13 @@ void stroke(
         const Glyphs::Custom &added = customs()[at - FIRST_CUSTOM];
 
         trace(context,
-              Shape{.outline = added.outline.empty() ? nullptr : added.outline.c_str(),
-                    .solid = added.solid.empty() ? nullptr : added.solid.c_str(),
-                    .box = added.box,
-                    .solidBox = added.solidBox,
-                    .pen = added.pen},
+              Shape{
+                      .outline = added.outline.empty() ? nullptr : added.outline.c_str(),
+                      .solid = added.solid.empty() ? nullptr : added.solid.c_str(),
+                      .box = added.box,
+                      .solidBox = added.solidBox,
+                      .pen = added.pen,
+              },
               origin,
               weight,
               tone);

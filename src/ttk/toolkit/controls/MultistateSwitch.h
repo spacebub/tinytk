@@ -115,6 +115,7 @@ private:
 
     int _over = -1;
 
+    // From the left edge, so a switch that moves while the marker slides takes the marker along.
     Anim::Tween _markX;
     Anim::Tween _markWidth;
     bool _marked = false;

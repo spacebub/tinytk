@@ -121,8 +121,6 @@ double MultistateSwitch::natural_width(Typeface &type) {
     return total;
 }
 
-// The marker is placed against the lanes every time they move, so a resize does
-// not leave it where the control used to be.
 void MultistateSwitch::arrange(Typeface &type) {
     measure_lanes(type);
 
@@ -134,7 +132,7 @@ void MultistateSwitch::arrange(Typeface &type) {
         if (!_marked || !_markX.live()) {
             _marked = true;
 
-            _markX.set(static_cast<float>(_lanes[at].x));
+            _markX.set(static_cast<float>(_lanes[at].x - _box.x));
             _markWidth.set(static_cast<float>(_lanes[at].w));
         }
 
@@ -153,7 +151,7 @@ void MultistateSwitch::paint(const Painter &painter) {
     painter.outline(_box, radius, 1.0, palette.border);
 
     if (_markWidth.value() > 0.0) {
-        const BLRect mark{_markX.value(), _box.y + 4.0, _markWidth.value(), _box.h - 8.0};
+        const BLRect mark{_box.x + _markX.value(), _box.y + 4.0, _markWidth.value(), _box.h - 8.0};
 
         painter.round(mark, mark.h / 2.0, palette.accentSoft);
         painter.outline(mark, mark.h / 2.0, 1.0, Theme::alpha(palette.accent, 0.45));
@@ -254,10 +252,10 @@ bool MultistateSwitch::advance(const double now) {
 
         if (!_marked) {
             _marked = true;
-            _markX.set(static_cast<float>(_lanes[at].x));
+            _markX.set(static_cast<float>(_lanes[at].x - _box.x));
             _markWidth.set(static_cast<float>(_lanes[at].w));
         } else {
-            _markX.toward(static_cast<float>(_lanes[at].x), now, 0.18, Anim::Curve::CubicOut);
+            _markX.toward(static_cast<float>(_lanes[at].x - _box.x), now, 0.18, Anim::Curve::CubicOut);
             _markWidth.toward(static_cast<float>(_lanes[at].w), now, 0.18, Anim::Curve::CubicOut);
         }
     }

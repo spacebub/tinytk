@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A switch that moves while its marker slides no longer leaves the marker behind
+
 ## 1.17.1 - 2026-11-26
 
 ### Added
