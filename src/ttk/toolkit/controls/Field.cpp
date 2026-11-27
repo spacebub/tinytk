@@ -104,6 +104,13 @@ Field *Field::secret(const bool value) {
     return this;
 }
 
+Field *Field::compact(const bool value) {
+    _compact = value;
+    _row->fixedHeight = measures().frame;
+
+    return this;
+}
+
 Field *Field::note(const std::string_view text) {
     _note->set_text(text);
     _note->set_visible(!_note->text().empty());
@@ -174,25 +181,36 @@ void Field::arrange(Typeface &type) {
         right = _action->box().x - 8.0;
     }
 
-    _frame = BLRect{row.x, row.y, std::max(0.0, right - row.x), Theme::control};
+    const Measures &measure = measures();
+
+    _frame = BLRect{row.x, row.y, std::max(0.0, right - row.x), measure.frame};
 
     double left = _frame.x + 12.0;
 
     if (_leadingGlyph != Glyphs::Glyph::Empty) {
-        left += (12.0 * 1.1) + 9.0;
+        left += (12.0 * measure.glyph) + 9.0;
     }
 
     if (!_prefix.empty()) {
         left += type.width(type.at(Typeface::mono, Theme::fontBody), _prefix) + 19.0;
     }
 
-    const double inset = _icon != nullptr && _icon->visible() ? 42.0 : 12.0;
+    const bool icon = _icon != nullptr && _icon->visible();
+    const double end = icon ? measure.margin + measure.icon + 8.0 : 12.0;
 
-    _input->place(BLRect{left, _frame.y + 6.0, std::max(0.0, _frame.x + _frame.w - inset - left), _frame.h - 12.0},
+    _input->place(BLRect{left,
+                         _frame.y + measure.inset,
+                         std::max(0.0, _frame.x + _frame.w - end - left),
+                         _frame.h - (measure.inset * 2.0)},
                   type);
 
-    if (_icon != nullptr && _icon->visible()) {
-        _icon->place(BLRect{_frame.x + _frame.w - 34.0, _frame.y + ((_frame.h - 30.0) / 2.0), 30.0, 30.0}, type);
+    if (icon) {
+        const double side = measure.icon;
+
+        _icon->size(side);
+        _icon->place(
+                BLRect{_frame.x + _frame.w - measure.margin - side, _frame.y + ((_frame.h - side) / 2.0), side, side},
+                type);
     }
 }
 
@@ -203,7 +221,7 @@ void Field::paint(const Painter &painter) {
     painter.outline(_frame, Theme::radiusSmall, 1.0, _input->focused() ? palette.accent : palette.borderStrong);
 
     if (_leadingGlyph != Glyphs::Glyph::Empty) {
-        constexpr float weight = 1.1F;
+        const auto weight = static_cast<float>(measures().glyph);
         const double side = Glyphs::span(weight);
 
         Glyphs::draw(painter.context(),
@@ -216,7 +234,8 @@ void Field::paint(const Painter &painter) {
     if (!_prefix.empty()) {
         const BLFont &face = painter.font(Typeface::mono, Theme::fontBody);
         const double taken = painter.width(face, _prefix);
-        const double at = _frame.x + 12.0 + (_leadingGlyph == Glyphs::Glyph::Empty ? 0.0 : (12.0 * 1.1) + 9.0);
+        const double at =
+                _frame.x + 12.0 + (_leadingGlyph == Glyphs::Glyph::Empty ? 0.0 : (12.0 * measures().glyph) + 9.0);
 
         painter.label(face, BLRect{at, _frame.y, taken + 2.0, _frame.h}, Align::Start, _prefix, palette.faint);
         // On a whole pixel, or the rule smears across two at partial strength.

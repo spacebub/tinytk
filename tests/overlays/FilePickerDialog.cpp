@@ -163,6 +163,16 @@ protected:
         pump();
     }
 
+    void click_row(const std::string &name, const bool ctrl, const bool shift) {
+        const double x = rows->box().x + 120.0;
+        const double y = row_y(row_of(name));
+
+        canvas.root().motion(x, y);
+        canvas.root().press(ttk::Pointer{.x = x, .y = y, .button = ttk::Click::Left, .ctrl = ctrl, .shift = shift});
+        overlays::release(canvas.root(), x, y);
+        pump();
+    }
+
     void click(const ttk::Widget *widget) {
         overlays::click(canvas.root(), widget);
         pump();
@@ -296,6 +306,56 @@ TEST_F(Browsing, MultiplePickChoosesEveryMark) {
     click(use);
 
     EXPECT_EQ(chosen, (std::vector<Names>{{at("b.txt"), at("file2.txt")}}));
+}
+
+TEST_F(Browsing, PlainClickInAMultiplePickTogglesTheFile) {
+    ASSERT_NO_FATAL_FAILURE(open(false, false, true));
+
+    click_row(row_of("b.txt"));
+    click_row(row_of("file2.txt"));
+
+    EXPECT_EQ(marked(picker), (Names{"b.txt", "file2.txt"}));
+
+    click_row(row_of("b.txt"));
+
+    EXPECT_EQ(marked(picker), (Names{"file2.txt"}));
+}
+
+TEST_F(Browsing, ShiftClickMarksTheRun) {
+    ASSERT_NO_FATAL_FAILURE(open(false, false, true));
+
+    click_row(row_of("A.TXT"));
+    click_row("file2.txt", false, true);
+
+    EXPECT_EQ(marked(picker), (Names{"A.TXT", "b.txt", "file2.txt"}));
+}
+
+TEST_F(Browsing, CtrlClickOnAFolderMarksItWhenFoldersCanBeTaken) {
+    ASSERT_NO_FATAL_FAILURE(open(false, true, true));
+
+    click_row(row_of("b.txt"));
+    click_row("alpha", true, false);
+
+    EXPECT_EQ(picker.state().path, root) << "a Ctrl click on a folder entered it";
+    EXPECT_EQ(marked(picker), (Names{"alpha", "b.txt"}));
+}
+
+TEST_F(Browsing, CtrlClickOnAFolderEntersItWhenFoldersCannotBeTaken) {
+    ASSERT_NO_FATAL_FAILURE(open(false, false, true));
+
+    click_row("alpha", true, false);
+
+    EXPECT_EQ(picker.state().path, at("alpha"));
+}
+
+TEST_F(Browsing, CtrlAMarksEveryFileInAMultiplePick) {
+    ASSERT_NO_FATAL_FAILURE(open(false, false, true));
+
+    EXPECT_TRUE(canvas.root().key(ttk::Key{.code = 'a', .ctrl = true}));
+    pump();
+
+    EXPECT_EQ(marked(picker), (Names{"A.TXT", "b.txt", "file2.txt", "file10.txt"}));
+    EXPECT_EQ(picker.state().marked, 4);
 }
 
 TEST_F(Browsing, FolderEdgeMarksWhenFoldersCanBeTaken) {
@@ -515,6 +575,24 @@ TEST_F(Browsing, TyperAgainGoesBackToBrowsing) {
     EXPECT_FALSE(picker.state().editing);
     EXPECT_FALSE(typed->visible());
     EXPECT_TRUE(up->visible());
+}
+
+TEST_F(Browsing, AMistypedPathKeepsTheFocusAndLeavingTypingGivesCtrlAToTheListing) {
+    ASSERT_NO_FATAL_FAILURE(open(false, false, true));
+
+    click(typer);
+    canvas.root().wrote(at("missing"));
+    key(ttk::Code::Return);
+
+    EXPECT_TRUE(picker.state().editing);
+    EXPECT_EQ(canvas.root().focused(), typed);
+
+    click(typer);
+
+    EXPECT_TRUE(canvas.root().key(ttk::Key{.code = 'a', .ctrl = true}));
+    pump();
+
+    EXPECT_EQ(picker.state().marked, 4);
 }
 
 TEST_F(Browsing, ReturnInThePathListsWhatWasTyped) {

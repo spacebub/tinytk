@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "ttk/notices/Notifier.h"
+#include "ttk/util/Selection.h"
 
 namespace ttk {
 //! File picker without widgets: it browses the filesystem, filters and marks entries, and reports the choice.
@@ -211,14 +212,32 @@ public:
     //! directory again.
     void show_hidden(bool value);
 
-    //! Toggles the mark on `path`. When only one path can be marked, marking it clears any other mark.
+    //! Toggles the mark on the listed entry at `path`, as a click on its row in \ref click() does. Does
+    //! nothing when `path` is not listed or its entry cannot be marked.
     void mark(const std::string &path);
+
+    //! Applies a click on the entry at `row` of \ref State::entries.
+    //!
+    //! When several paths can be marked, a click toggles the entry, with or without Ctrl. Shift marks the run
+    //! from the last entry clicked without Shift to `row`, and the next Shift click moves that run. Ctrl+Shift
+    //! marks the run for good. Shift toggles the entry when nothing in the listing was clicked yet. Marks in
+    //! other directories stay. When only one path can be marked, the keys do nothing: the click marks the entry
+    //! alone, or clears its mark when it was marked.
+    //!
+    //! Files can be marked, and directories too when folders can be chosen. Does nothing for a `row` that cannot
+    //! be marked.
+    void click(int row, bool ctrl, bool shift);
+
+    //! Marks every entry of the listing that can be marked, as \ref click() describes, and keeps the marks made
+    //! in other directories. Does nothing unless several paths can be marked.
+    void mark_all();
 
     //! Remembers the current directory, dismisses the picker as \ref dismiss() does, then calls the
     //! \ref Chosen callback with `paths` and the option checkbox. The callback is skipped when `paths` is empty.
     void choose(const std::vector<std::string> &paths);
 
-    //! Chooses the marked paths as \ref choose() does.
+    //! Chooses the marked paths as \ref choose() does: those marked in other directories, then those in the
+    //! listing in its order.
     void choose_marked();
 
     //! Acts on a `path` the user typed, after trimming it.
@@ -250,6 +269,12 @@ private:
     void show_target();
 
     void walk();
+
+    void stash();
+
+    void restore();
+
+    void unmark();
 
     void push();
 
@@ -287,7 +312,12 @@ private:
     std::vector<std::string> _parts;
     bool _drives{false};
 
+    // Marks outside the listing. The listing keeps its own in _selection.
     std::vector<std::string> _marked;
+    int _markedFolders = 0;
+    Selection _selection;
+    // The entry that _selection counts as row 0. Entries above it cannot be marked.
+    size_t _first = 0;
 
     struct Entry {
         std::string name;

@@ -36,6 +36,10 @@ bool FilePickerDialog::closing() {
     return !editing;
 }
 
+void FilePickerDialog::opened() {
+    focus_rows();
+}
+
 FilePickerDialog::FilePickerDialog(FilePicker &picker) : _picker(picker) {
     wanted = 700.0;
     tall = 540.0;
@@ -120,6 +124,11 @@ void FilePickerDialog::sync() {
     _typer->glyph(pick.editing ? Glyphs::Glyph::Close : Glyphs::Glyph::Edit);
     _typer->tooltip(pick.editing ? "Back to browsing" : "Type a path");
     _typed->set_visible(pick.editing);
+
+    // A hidden box keeps the focus and would take Ctrl+A from the listing.
+    if (!pick.editing && root() != nullptr && root()->focused() == _typed) {
+        focus_rows();
+    }
 
     _named->set_visible(pick.saving);
     _hidden->set_checked(pick.hiddenShown);
@@ -384,6 +393,12 @@ void FilePickerDialog::chose() const {
         _picker.choose({pick.path});
     } else {
         _picker.choose_marked();
+    }
+}
+
+void FilePickerDialog::focus_rows() const {
+    if (_rows->takes_focus() && root() != nullptr) {
+        root()->focus(_rows);
     }
 }
 

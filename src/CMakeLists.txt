@@ -267,6 +267,8 @@ add_library(ttk_ui STATIC
         ttk/util/Format.cpp
         ttk/util/Format.h
         ttk/util/Round.h
+        ttk/util/Selection.cpp
+        ttk/util/Selection.h
         ttk/util/Window.h
 
         # shell: the window and the frame loop

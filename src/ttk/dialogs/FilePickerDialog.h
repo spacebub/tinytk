@@ -45,6 +45,9 @@ public:
     //! otherwise.
     bool closing() override;
 
+    //! Gives the listing keyboard focus when several paths can be marked, so Ctrl+A reaches it.
+    void opened() override;
+
     //! Places the card as \ref Dialog::arrange() does, then places the dialog's controls inside it.
     void arrange(Typeface &type) override;
 
@@ -88,6 +91,8 @@ private:
     static std::string said(const FilePicker::State &pick);
 
     void chose() const;
+
+    void focus_rows() const;
 
     void paint_crumbs(const Painter &painter);
 
@@ -176,6 +181,20 @@ private:
             Scroll::paint(painter);
         }
 
+        [[nodiscard]] bool takes_focus() const override { return _sheet->_picker.state().multiple; }
+
+        [[nodiscard]] bool activates() const override { return false; }
+
+        bool key(const Key &pressed) override {
+            if (!pressed.ctrl || pressed.code != 'a') {
+                return false;
+            }
+
+            _sheet->_picker.mark_all();
+
+            return true;
+        }
+
         [[nodiscard]] Cursor cursor_at(const double x, const double /*y*/) const override {
             return over_lane(x) ? Cursor::Default : Cursor::Pointer;
         }
@@ -200,6 +219,9 @@ private:
 
         bool press(const Pointer &at) override {
             _scrolling = Scroll::press(at);
+            _ctrl = at.ctrl;
+            _shift = at.shift;
+            _sheet->focus_rows();
 
             return _scrolling || holds(at.x, at.y);
         }
@@ -222,18 +244,18 @@ private:
 
             // The row enters, its edge takes: one click cannot mean both.
             if (pick.folders && entry.directory && at.x >= _box.x + _box.w - 44.0) {
-                _sheet->_picker.mark(entry.path);
+                _sheet->_picker.click(row, true, false);
 
                 return;
             }
 
-            if (entry.directory) {
+            if (entry.directory && !(pick.folders && pick.multiple && (_ctrl || _shift))) {
                 _sheet->_picker.go(entry.path);
             } else if (pick.saving) {
                 _sheet->_named->set_text(entry.name);
                 _sheet->_picker.named(entry.name);
             } else {
-                _sheet->_picker.mark(entry.path);
+                _sheet->_picker.click(row, _ctrl, _shift);
             }
         }
 
@@ -255,6 +277,9 @@ private:
 
         // The press went to the bar or the track, so the release is not a click.
         bool _scrolling = false;
+        // A release carries no keys, so those held at the press are kept for it.
+        bool _ctrl = false;
+        bool _shift = false;
     };
 
     FilePicker &_picker;

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Selection` keeps the selected rows of a list the way a file manager does, with click, Ctrl, Shift and
+  Ctrl+Shift
+- `Field::compact` makes a field 26 pixels high
+- Ctrl+A in the file picker marks every file when several can be picked
+- `FilePicker::click` applies a click with Ctrl and Shift, and `FilePicker::mark_all` marks every entry
+
+### Changed
+
+- In a file picker that takes several files, Shift+click marks a run of files. The next Shift+click moves the
+  run, and Ctrl+Shift+click keeps it
+- Ctrl+click and Shift+click mark folders when the picker takes several folders
+- The picked files come back in list order, after those picked in other folders
+
 ## 1.17.2 - 2026-11-27
 
 ### Fixed

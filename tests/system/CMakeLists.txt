@@ -1,7 +1,7 @@
 ttk_test(system_text Text.cpp)
 ttk_test(system_env Env.cpp Paths.cpp)
 ttk_test(system_process Process.cpp)
-ttk_test(system_util Format.cpp Desktop.cpp)
+ttk_test(system_util Format.cpp Desktop.cpp Selection.cpp)
 
 if (TTK_JSON)
     ttk_test(system_json Json.cpp)

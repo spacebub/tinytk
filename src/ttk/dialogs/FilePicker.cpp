@@ -176,7 +176,14 @@ void FilePicker::up_to(const int index) {
 }
 
 void FilePicker::choose_marked() {
-    choose(_marked);
+    std::vector<std::string> paths;
+
+    paths.reserve(_marked.size() + _selection.count());
+    paths.insert(paths.end(), _marked.begin(), _marked.end());
+    _selection.each(
+            [this, &paths](const int row) { paths.push_back(_entries[_first + static_cast<size_t>(row)].path); });
+
+    choose(paths);
 }
 
 std::string FilePicker::start_directory(const std::string &key) const {
@@ -238,7 +245,7 @@ void FilePicker::start(const std::string &title,
     }
     _directories = directories;
     _multiple = multiple;
-    _marked.clear();
+    unmark();
 
     State &state = _state;
 
@@ -260,7 +267,7 @@ void FilePicker::start(const std::string &title,
 void FilePicker::go(const std::string &path) {
     // A multi-pick's marks survive navigation.
     if (!_multiple) {
-        _marked.clear();
+        unmark();
     }
 
     _drives = false;
@@ -289,6 +296,8 @@ void FilePicker::show_hidden(const bool value) {
 }
 
 void FilePicker::show_drives() {
+    stash();
+
     _drives = true;
     _entries.clear();
 
@@ -302,6 +311,7 @@ void FilePicker::show_drives() {
         });
     }
 
+    restore();
     push();
 }
 
@@ -358,6 +368,8 @@ bool FilePicker::wanted(const std::string &name) const {
 }
 
 void FilePicker::walk() {
+    stash();
+
     _entries.clear();
 
     std::vector<Entry> directories;
@@ -399,41 +411,82 @@ void FilePicker::walk() {
 
     _entries = std::move(directories);
     _entries.insert(_entries.end(), std::make_move_iterator(files.begin()), std::make_move_iterator(files.end()));
+
+    restore();
+}
+
+void FilePicker::stash() {
+    _selection.each([this](const int row) {
+        const Entry &entry = _entries[_first + static_cast<size_t>(row)];
+
+        _marked.push_back(entry.path);
+        _markedFolders += entry.directory ? 1 : 0;
+    });
+}
+
+void FilePicker::restore() {
+    _first = _state.folders ? 0 : static_cast<size_t>(std::ranges::count_if(_entries, &Entry::directory));
+    _selection.reset(_entries.size() - _first);
+
+    for (size_t index = _first; index < _entries.size() && !_marked.empty(); ++index) {
+        if (const auto found = std::ranges::find(_marked, _entries[index].path); found != _marked.end()) {
+            _marked.erase(found);
+            _markedFolders -= _entries[index].directory ? 1 : 0;
+            _selection.set(static_cast<int>(index - _first), true);
+        }
+    }
+}
+
+void FilePicker::unmark() {
+    _marked.clear();
+    _markedFolders = 0;
+    _selection.clear();
 }
 
 void FilePicker::mark(const std::string &path) {
-    const auto found = std::ranges::find(_marked, path);
-    const bool already = found != _marked.end();
+    click(static_cast<int>(std::ranges::find(_entries, path, &Entry::path) - _entries.begin()), true, false);
+}
 
-    if (_multiple) {
-        if (already) {
-            _marked.erase(found);
-        } else {
-            _marked.push_back(path);
+void FilePicker::click(const int row, const bool ctrl, const bool shift) {
+    const int at = row - static_cast<int>(_first);
+
+    if (at < 0 || std::cmp_greater_equal(at, _selection.size())) {
+        return;
+    }
+
+    if (!_multiple) {
+        const bool was = _selection.selected(at);
+
+        unmark();
+
+        if (!was) {
+            _selection.alone(at);
         }
     } else {
-        _marked.clear();
+        // A listing starts with no anchor, and a Shift click without one toggles like any other.
+        const bool ranged = shift && _selection.anchor() >= 0;
 
-        if (!already) {
-            _marked.push_back(path);
-        }
+        _selection.click(at, ctrl || !ranged, ranged);
     }
 
     push();
 }
 
+void FilePicker::mark_all() {
+    if (_multiple && _selection.select_all()) {
+        push();
+    }
+}
+
 void FilePicker::choose(const std::vector<std::string> &paths) {
-    // Copies: dismiss() clears _marked, which is what choose_marked passes in.
-    // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
-    const std::vector<std::string> chosen = paths;
     const bool option = _state.optionSet;
     const Chosen tell = _chosen;
 
     remember_directory(_remember, _path);
     dismiss();
 
-    if (tell && !chosen.empty()) {
-        tell(chosen, option);
+    if (tell && !paths.empty()) {
+        tell(paths, option);
     }
 }
 
@@ -552,7 +605,7 @@ void FilePicker::dismiss() {
     state.open = false;
     state.multiple = false;
     _multiple = false;
-    _marked.clear();
+    unmark();
 
     push();
 }
@@ -563,24 +616,21 @@ void FilePicker::push() {
 
     rows.reserve(_entries.size());
 
-    for (const Entry &entry : _entries) {
+    int folders = _markedFolders;
+
+    for (size_t index = 0; index < _entries.size(); ++index) {
+        const Entry &entry = _entries[index];
+        const bool marked = index >= _first && _selection.selected(static_cast<int>(index - _first));
+
+        folders += marked && entry.directory ? 1 : 0;
+
         rows.push_back(Row{
                 .name = entry.name,
                 .path = entry.path,
                 .directory = entry.directory,
                 .hidden = entry.hidden,
-                .marked = std::ranges::find(_marked, entry.path) != _marked.end(),
+                .marked = marked,
         });
-    }
-
-    int folders = 0;
-
-    for (const std::string &path : _marked) {
-        std::error_code code;
-
-        if (std::filesystem::is_directory(path, code)) {
-            ++folders;
-        }
     }
 
     state.entries = std::move(rows);
@@ -589,7 +639,7 @@ void FilePicker::push() {
     state.parts = _parts;
     state.rooted = rooted(_path);
     state.drives = _drives;
-    state.marked = static_cast<int>(_marked.size());
+    state.marked = static_cast<int>(_marked.size() + _selection.count());
 
     if (_drives) {
         state.nothing = "No drives found";

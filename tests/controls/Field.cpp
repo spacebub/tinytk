@@ -290,6 +290,36 @@ TEST_F(FieldTest, IconSitsInsideTheFrameAndNarrowsTheInput) {
     EXPECT_EQ(pressed, 1);
 }
 
+TEST_F(FieldTest, ACompactFieldIsSmaller) {
+    auto made = build("");
+
+    EXPECT_EQ(made->compact(), made.get());
+
+    made->leading_glyph(ttk::Glyphs::Glyph::Search)->icon(ttk::Glyphs::Glyph::Close, "Clear", [] {});
+
+    ttk::Field *field = place(std::move(made));
+    const ttk::Widget *icon = last_in_row(field);
+    ttk::Typeface &type = tests::fonts();
+
+    EXPECT_DOUBLE_EQ(field->natural_height(type, BOX.w), 26.0);
+    EXPECT_DOUBLE_EQ(field->input()->box().y, BOX.y + 3.0);
+    EXPECT_DOUBLE_EQ(field->input()->box().h, 20.0);
+    EXPECT_DOUBLE_EQ(field->input()->box().x, BOX.x + 12.0 + 12.0 + 9.0);
+    EXPECT_DOUBLE_EQ(field->input()->box().w, BOX.w - 12.0 - 12.0 - 9.0 - 32.0);
+    EXPECT_DOUBLE_EQ(icon->box().x, BOX.x + BOX.w - 24.0);
+    EXPECT_DOUBLE_EQ(icon->box().y, BOX.y + 2.0);
+    EXPECT_DOUBLE_EQ(icon->box().w, 22.0);
+    EXPECT_GE(field->input()->box().h, type.line_height(type.at(400, ttk::Theme::fontBody)))
+            << "the text does not fit the compact input";
+
+    field->compact(false);
+    relayout();
+
+    EXPECT_DOUBLE_EQ(field->natural_height(type, BOX.w), ttk::Theme::control);
+    EXPECT_DOUBLE_EQ(field->input()->box().h, ttk::Theme::control - 12.0);
+    EXPECT_DOUBLE_EQ(icon->box().w, 30.0);
+}
+
 TEST_F(FieldTest, HidingTheIconWidensTheInput) {
     auto made = build();
     int pressed = 0;

@@ -6,6 +6,7 @@
  * Authors:
  *	spacebub <spacebubs@proton.me>
  */
+#include <algorithm>
 #include <filesystem>
 #include <map>
 #include <string>
@@ -74,6 +75,12 @@ protected:
     }
 
     [[nodiscard]] std::string at(const std::string &name) const { return root + "/" + name; }
+
+    void click(const std::string &name, const bool ctrl = false, const bool shift = false) {
+        const Names listed = names(picker);
+
+        picker.click(static_cast<int>(std::ranges::find(listed, name) - listed.begin()), ctrl, shift);
+    }
 
     [[nodiscard]] std::string warned() const {
         return notifier.messages().empty() ? std::string() : notifier.messages().back().body;
@@ -513,6 +520,102 @@ TEST_F(Picker, MarksSurviveNavigationInAMultiplePick) {
     EXPECT_EQ(marked(picker), (Names{"b.txt"}));
 }
 
+TEST_F(Picker, PlainClickTogglesAndKeepsMarksElsewhere) {
+    open({"*.txt"}, false, false, true);
+    picker.go(at("alpha"));
+    click("inner.txt");
+    picker.up();
+    click("b.txt");
+    click("file2.txt", true);
+    click("b.txt");
+
+    EXPECT_EQ(marked(picker), (Names{"file2.txt"}));
+    EXPECT_EQ(state().marked, 2) << "a mark made in another directory was lost";
+}
+
+TEST_F(Picker, ShiftClickMarksTheRunFromTheAnchor) {
+    open({"*.txt"}, false, false, true);
+    picker.go(at("alpha"));
+    click("inner.txt");
+    picker.up();
+    click("file10.txt", true);
+    click("A.TXT", true);
+    click("b.txt", false, true);
+
+    EXPECT_EQ(marked(picker), (Names{"A.TXT", "b.txt", "file10.txt"}));
+
+    click("file2.txt", false, true);
+
+    EXPECT_EQ(marked(picker), (Names{"A.TXT", "b.txt", "file2.txt", "file10.txt"}));
+    EXPECT_EQ(state().marked, 5) << "a Shift click dropped a mark made in another directory";
+}
+
+TEST_F(Picker, CtrlShiftClickAddsTheRun) {
+    open({"*.txt"}, false, false, true);
+    click("A.TXT");
+    click("b.txt", true, true);
+    click("file10.txt", true);
+    click("file2.txt", false, true);
+    click("file10.txt", false, true);
+
+    EXPECT_EQ(marked(picker), (Names{"A.TXT", "b.txt", "file10.txt"})) << "the added run moved with a Shift click";
+}
+
+TEST_F(Picker, FoldersCannotBeClickedUnlessTheyCanBeChosen) {
+    open({"*.txt"}, false, false, true);
+    click("b.txt");
+    click("alpha", false, true);
+    click("Beta", true);
+
+    EXPECT_EQ(marked(picker), (Names{"b.txt"}));
+    EXPECT_EQ(state().markedFolders, 0);
+}
+
+TEST_F(Picker, ShiftRunTakesFoldersWhenTheyCanBeChosen) {
+    open({"*.txt"}, false, true, true);
+    click("A.TXT");
+    click("Beta", false, true);
+
+    EXPECT_EQ(marked(picker), (Names{"Beta", "dir2", "dir10", "A.TXT"}));
+    EXPECT_EQ(state().markedFolders, 3);
+}
+
+TEST_F(Picker, MarkAllMarksEveryFileAndKeepsMarksElsewhere) {
+    open({"*.txt"}, false, false, true);
+    picker.go(at("alpha"));
+    click("inner.txt");
+    picker.up();
+    picker.mark_all();
+
+    EXPECT_EQ(marked(picker), (Names{"A.TXT", "b.txt", "file2.txt", "file10.txt"}));
+    EXPECT_EQ(state().marked, 5);
+    EXPECT_EQ(state().markedFolders, 0);
+}
+
+TEST_F(Picker, MarkAllTakesFoldersWhenTheyCanBeChosen) {
+    open({"*.txt"}, false, true, true);
+    picker.mark_all();
+
+    EXPECT_EQ(marked(picker), texts());
+    EXPECT_EQ(state().markedFolders, 4);
+}
+
+TEST_F(Picker, KeysActAsAPlainClickInASinglePick) {
+    open();
+    click("b.txt");
+    click("A.TXT", true);
+
+    EXPECT_EQ(marked(picker), (Names{"A.TXT"}));
+
+    click("file2.txt", false, true);
+
+    EXPECT_EQ(marked(picker), (Names{"file2.txt"}));
+
+    picker.mark_all();
+
+    EXPECT_EQ(marked(picker), (Names{"file2.txt"}));
+}
+
 TEST_F(Picker, ChooseCallsBackWithThePathsAndTheOption) {
     open({"*.txt"}, false, false, false, "Recurse");
     picker.state().optionSet = true;
@@ -545,14 +648,17 @@ TEST_F(Picker, ChoosingNothingClosesWithoutCallingBack) {
     EXPECT_FALSE(state().open);
 }
 
-TEST_F(Picker, ChooseMarkedPassesTheMarksInTheOrderMade) {
+TEST_F(Picker, ChooseMarkedPassesOtherDirectoriesFirstThenTheListingInOrder) {
     open({"*.txt"}, false, false, true);
+    picker.go(at("alpha"));
+    picker.mark(at("alpha/inner.txt"));
+    picker.up();
     picker.mark(at("file2.txt"));
     picker.mark(at("A.TXT"));
     picker.choose_marked();
 
     ASSERT_EQ(chosen.size(), 1U);
-    EXPECT_EQ(chosen[0], (Names{at("file2.txt"), at("A.TXT")}));
+    EXPECT_EQ(chosen[0], (Names{at("alpha/inner.txt"), at("A.TXT"), at("file2.txt")}));
 }
 
 TEST_F(Picker, ChooseMarkedWithNoMarksCallsNothing) {

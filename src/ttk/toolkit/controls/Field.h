@@ -56,6 +56,10 @@ public:
     //! Sets whether the input shows one bullet per character, for a password, and returns this field.
     Field *secret(bool value = true);
 
+    //! Selects the small variant, with a 26 pixel frame and the input, the leading glyph and the glyph button
+    //! scaled to fit it, and returns this field. Takes effect at the next layout.
+    Field *compact(bool value = true);
+
     //! Sets the wrapped note shown below the input and returns this field. Empty hides the note.
     Field *note(std::string_view text);
 
@@ -104,6 +108,19 @@ public:
     std::function<void()> accepted;
 
 private:
+    struct Measures {
+        double frame;
+        double inset;
+        double glyph;
+        double icon;
+        double margin;
+    };
+
+    static constexpr Measures REGULAR{.frame = Theme::control, .inset = 6.0, .glyph = 1.1, .icon = 30.0, .margin = 4.0};
+    static constexpr Measures COMPACT{.frame = 26.0, .inset = 3.0, .glyph = 1.0, .icon = 22.0, .margin = 2.0};
+
+    [[nodiscard]] const Measures &measures() const { return _compact ? COMPACT : REGULAR; }
+
     // The box the input sits in, drawn by this widget rather than a child.
     BLRect _frame{};
 
@@ -119,6 +136,7 @@ private:
 
     Glyphs::Glyph _leadingGlyph{};
     std::string _prefix;
+    bool _compact = false;
 };
 }
 
