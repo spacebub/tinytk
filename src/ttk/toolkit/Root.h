@@ -87,7 +87,8 @@ public:
     //!
     //! A change of the \ref Theme since the last layout also schedules one. The layout places the page and every
     //! layer on the whole window, damages all of it, and moves the hover off a widget that is no longer under
-    //! the pointer.
+    //! the pointer. Whether or not one is due, it dismisses an open popup whose owner has moved more than a
+    //! few pixels or changed size since \ref set_dismiss().
     bool settle();
 
     //! \}
@@ -302,8 +303,9 @@ public:
     //! Registers `dismiss` as the way to close the open popup, which a press outside the \ref POPUPS layer calls.
     //!
     //! A press on `owner` or one of its descendants closes the popup and goes no further, so the control the
-    //! popup hangs off does not reopen it. When a popup is already registered and `dismiss` is not null, the
-    //! old one is dismissed first. A null `dismiss` clears the registration without calling it.
+    //! popup hangs off does not reopen it. The popup is also dismissed once `owner` moves, such as when the
+    //! page under it scrolls, see \ref settle(). When a popup is already registered and `dismiss` is not null,
+    //! the old one is dismissed first. A null `dismiss` clears the registration without calling it.
     void set_dismiss(std::function<void()> dismiss, const Widget *owner = nullptr) {
         // One at a time: what is already up closes rather than being left on the
         // layer with nothing able to reach it.
@@ -313,6 +315,7 @@ public:
 
         _dismiss = std::move(dismiss);
         _owner = owner;
+        _anchor = owner != nullptr ? owner->box() : BLRect{};
     }
 
     //! Tests whether a popup is registered through \ref set_dismiss().
@@ -344,6 +347,8 @@ private:
     Widget *next_stop(bool backwards);
 
     void enliven(Widget *who);
+
+    void lay_out();
 
     // A layer over the page. Its children are stretched to the window unless it
     // floats them: a popup is anchored to the control it dropped from and keeps
@@ -400,6 +405,7 @@ private:
 
     std::function<void()> _dismiss;
     const Widget *_owner = nullptr;
+    BLRect _anchor{};
     bool _justDismissed = false;
     bool _modifiedActivation = true;
 

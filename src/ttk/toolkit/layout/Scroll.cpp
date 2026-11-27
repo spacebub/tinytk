@@ -248,7 +248,7 @@ bool Scroll::press(const Pointer &at) {
     }
 
     _dragging = true;
-    _grabbed = bar.y;
+    _grabbed = bar.y - lane().y;
     _from = at.y;
 
     invalidate(thumb());
@@ -274,6 +274,6 @@ void Scroll::drag(const Pointer &at) {
     const double travel = std::max(1.0, track.h - tall);
     const double over = std::max(0.0, _reach - _box.h);
 
-    scroll_to(std::clamp((_grabbed + at.y - _from - track.y) / travel, 0.0, 1.0) * over);
+    scroll_to(std::clamp((_grabbed + at.y - _from) / travel, 0.0, 1.0) * over);
 }
 }

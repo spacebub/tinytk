@@ -294,6 +294,7 @@ TEST_F(Popup, PressOnTheOwnerClosesTheMenuAndGoesNoFurther) {
     auto *owner = static_cast<Taker *>(canvas.root().content()->add(std::make_unique<Taker>()));
 
     canvas.root().relayout();
+    canvas.frame();
     open(rows(), owner);
     overlays::click(canvas.root(), 380.0, 220.0);
 

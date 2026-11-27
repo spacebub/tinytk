@@ -16,6 +16,9 @@
 namespace ttk {
 namespace {
 
+// A wheel glide creeps a pixel at a time after it looks still. A popup this far off its control does not show.
+constexpr double DRIFT = 4.0;
+
 BLRect enclose(const BLRect &one, const BLRect &two) {
     const double left = std::min(one.x, two.x);
     const double top = std::min(one.y, two.y);
@@ -33,6 +36,10 @@ bool under(const ttk::Widget *who, const ttk::Widget *of) {
     }
 
     return false;
+}
+
+bool moved(const BLRect &now, const BLRect &was) {
+    return std::abs(now.x - was.x) > DRIFT || std::abs(now.y - was.y) > DRIFT || now.w != was.w || now.h != was.h;
 }
 
 }
@@ -95,12 +102,20 @@ bool Root::settle() {
         _relayout = true;
     }
 
-    if (!_relayout) {
-        return false;
+    const bool due = std::exchange(_relayout, false);
+
+    if (due) {
+        lay_out();
     }
 
-    _relayout = false;
+    if (_owner != nullptr && moved(_owner->box(), _anchor)) {
+        dismiss();
+    }
 
+    return due;
+}
+
+void Root::lay_out() {
     const BLRect whole{0.0, 0.0, _width, _height};
 
     _page.attach(this);
@@ -119,8 +134,6 @@ bool Root::settle() {
     if (_grabbed == nullptr && _hovered != nullptr && !_hovered->holds(_pointer.x, _pointer.y)) {
         hover_to(pick(_pointer.x, _pointer.y), _pointer);
     }
-
-    return true;
 }
 
 void Root::damage(const BLRect &region) {

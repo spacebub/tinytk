@@ -150,8 +150,12 @@ void MultistateSwitch::paint(const Painter &painter) {
     painter.round(_box, radius, palette.sunken);
     painter.outline(_box, radius, 1.0, palette.border);
 
-    if (_markWidth.value() > 0.0) {
-        const BLRect mark{_box.x + _markX.value(), _box.y + 4.0, _markWidth.value(), _box.h - 8.0};
+    // Kept inside the trough: a switch that narrows mid-slide still slides from where its wider lanes were.
+    const double left = std::max(_box.x + _markX.value(), _box.x + 4.0);
+    const double right = std::min(_box.x + _markX.value() + _markWidth.value(), _box.x + _box.w - 4.0);
+
+    if (right > left) {
+        const BLRect mark{left, _box.y + 4.0, right - left, _box.h - 8.0};
 
         painter.round(mark, mark.h / 2.0, palette.accentSoft);
         painter.outline(mark, mark.h / 2.0, 1.0, Theme::alpha(palette.accent, 0.45));

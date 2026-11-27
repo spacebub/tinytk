@@ -251,6 +251,18 @@ TEST_F(Grid, CarryFollowsThePointerFromWhereItWasHeld) {
     EXPECT_EQ(grid.carry_y(), 70.0 + 3.0);
 }
 
+TEST_F(Grid, CarryKeepsTheItemUnderThePointerThroughAScroll) {
+    grid.grabbed(0, grid.cell_x(0) + 20.0, grid.cell_y(0) + 30.0);
+    grid.carried(12, grid.cell_x(6) + 25.0, grid.cell_y(6) + 33.0);
+
+    const double top = grid.cell_y(0) + grid.carry_y();
+
+    grid.place({100, 0, 400, 300});
+
+    EXPECT_EQ(grid.cell_y(0) + grid.carry_y(), top) << "the item drifted off the pointer with the scroll";
+    EXPECT_EQ(grid.target(), 10) << "the drop stayed at the cell the scroll moved away";
+}
+
 TEST_F(Grid, TargetIsClampedToTheColumns) {
     grid.grabbed(0, grid.cell_x(0) + 1.0, grid.cell_y(0) + 1.0);
     grid.carried(8, 2000.0, grid.cell_y(0) + 1.0);

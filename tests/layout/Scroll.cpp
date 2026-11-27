@@ -733,6 +733,20 @@ TEST(Scroll, ThumbDragFollowsThePointer) {
     EXPECT_EQ(mounted.scroll->offset(), 480.0) << "motion after the release still dragged";
 }
 
+TEST(Scroll, ThumbDragDoesNotJumpWhenTheScrollerMoves) {
+    const auto scroll = loose(BLRect{0, 0, 400, 240}, 1200.0);
+
+    scroll->press(ttk::Pointer{.x = 395, .y = 24});
+    scroll->drag(ttk::Pointer{.x = 395, .y = 24 + 48});
+
+    ASSERT_EQ(scroll->offset(), 240.0);
+
+    scroll->place(BLRect{0, 40, 400, 240}, type());
+    scroll->drag(ttk::Pointer{.x = 395, .y = 24 + 48});
+
+    EXPECT_EQ(scroll->offset(), 240.0) << "the thumb jumped by the distance the scroller moved";
+}
+
 TEST(Scroll, DragWithoutAPressDoesNothing) {
     tests::Canvas canvas;
     const Mounted mounted = page(canvas, 1200.0);

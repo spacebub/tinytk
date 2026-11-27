@@ -106,11 +106,15 @@ public:
     }
 
     //! Sets the box, in window coordinates, that every cell is positioned in and measures the grid for its
-    //! width.
+    //! width. During a drag, \ref target() becomes the cell under the pointer again, such as after a scroll.
     void place(const BLRect &box) {
         _box = box;
 
         measure(box.w);
+
+        if (_dragging) {
+            aim_at_pointer();
+        }
     }
 
     //! Returns the number of columns as of the last \ref measure() or \ref place().
@@ -224,9 +228,11 @@ public:
     }
 
     //! Returns how far the dragged item has been carried across from its own cell, in pixels.
-    [[nodiscard]] double carry_x() const { return _carryX; }
+    //!
+    //! The offset keeps the item under the pointer when \ref place() moves the box, such as in a scroll.
+    [[nodiscard]] double carry_x() const { return _origin < 0 ? 0.0 : _pointerX - _grabX - cell_x(_origin); }
     //! Returns how far the dragged item has been carried down from its own cell, in pixels.
-    [[nodiscard]] double carry_y() const { return _carryY; }
+    [[nodiscard]] double carry_y() const { return _origin < 0 ? 0.0 : _pointerY - _grabY - cell_y(_origin); }
 
     //! Returns, for each index the items will hold once the drag lands, where the item moving to that index
     //! is drawn now, as an offset from that index's cell.
@@ -248,8 +254,8 @@ public:
             const Card *card = cards[static_cast<size_t>(index)];
 
             where[static_cast<size_t>(at)] = index == _origin
-                    ? BLPoint{cell_x(_origin) + _carryX + card->slide_x() - cell_x(_target),
-                              cell_y(_origin) + _carryY + card->slide_y() - cell_y(_target),}
+                    ? BLPoint{_pointerX - _grabX + card->slide_x() - cell_x(_target),
+                              _pointerY - _grabY + card->slide_y() - cell_y(_target),}
                     : BLPoint{card->slide_x(), card->slide_y()};
         }
 
@@ -269,8 +275,8 @@ public:
             _into = _from;
         }
 
-        _carryX = 0.0;
-        _carryY = 0.0;
+        _pointerX = x;
+        _pointerY = y;
     }
 
     //! Moves the dragged item with the pointer at `[x, y]` and wakes the page.
@@ -283,11 +289,11 @@ public:
     //! section that gains or loses a row moves every section below it, headers included. An owner that
     //! slides cells therefore remembers where they were drawn, not their slots.
     void carried(const int count, const double x, const double y) {
-        _target = _spans.empty() ? place_at(count, x, y) : aim(x, y);
+        _count = count;
+        _pointerX = x;
+        _pointerY = y;
 
-        _carryX = x - _grabX - cell_x(_origin);
-        _carryY = y - _grabY - cell_y(_origin);
-
+        aim_at_pointer();
         _page->wake();
     }
 
@@ -297,8 +303,6 @@ public:
         _dragging = false;
         _origin = -1;
         _target = -1;
-        _carryX = 0.0;
-        _carryY = 0.0;
         _from = -1;
         _into = -1;
 
@@ -376,6 +380,10 @@ private:
         return span.start + std::clamp((row * _columns) + column_at(x), 0, last);
     }
 
+    void aim_at_pointer() {
+        _target = _spans.empty() ? place_at(_count, _pointerX, _pointerY) : aim(_pointerX, _pointerY);
+    }
+
     [[nodiscard]] int place_at(const int count, const double x, const double y) const {
         if (count == 0) {
             return 0;
@@ -415,8 +423,9 @@ private:
     double _grabX = 0.0;
     double _grabY = 0.0;
 
-    double _carryX = 0.0;
-    double _carryY = 0.0;
+    double _pointerX = 0.0;
+    double _pointerY = 0.0;
+    int _count = 0;
 };
 }
 

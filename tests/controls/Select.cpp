@@ -23,6 +23,8 @@
 #include "ttk/toolkit/Event.h"
 #include "ttk/toolkit/Root.h"
 #include "ttk/toolkit/controls/Select.h"
+#include "ttk/toolkit/layout/Box.h"
+#include "ttk/toolkit/layout/Scroll.h"
 
 namespace {
 using controls::key;
@@ -100,6 +102,25 @@ protected:
                                            static_cast<int>(box.h)});
     }
 
+    // Leaves room above the select, so a scroll down keeps it in the window.
+    ttk::Scroll *on_a_long_page() {
+        auto page = ttk::Box::column();
+
+        page->pad(20.0)->cross(ttk::Box::Place::Start);
+        page->fixedHeight = 2000.0;
+        page->append(std::make_unique<ttk::Box>(ttk::Box::Flow::Column))->fixedHeight = 120.0;
+        select = page->append(std::make_unique<ttk::Select>("Port", [](int /*index*/) {}));
+        select->set_options(options(3));
+
+        auto *scroll = canvas.root().content()->append(std::make_unique<ttk::Scroll>());
+
+        scroll->hold(std::move(page));
+        canvas.root().relayout();
+        canvas.frame();
+
+        return scroll;
+    }
+
     void settle_animations() {
         for (int step = 0; step < 20; ++step) {
             canvas.frame_at(canvas.root().now() + 0.05);
@@ -131,6 +152,40 @@ TEST_F(SelectTest, ClickingTheFieldAgainClosesTheList) {
     EXPECT_FALSE(select->open());
     EXPECT_EQ(list(), nullptr);
     EXPECT_FALSE(canvas.root().has_dismiss());
+}
+
+TEST_F(SelectTest, ScrollingThePageUnderTheListClosesIt) {
+    on_a_long_page();
+    click_frame();
+
+    ASSERT_NE(list(), nullptr);
+
+    const BLRect box = list()->box();
+
+    canvas.root().wheel(-1.0, box.x + box.w + 40.0, box.y + 10.0);
+    settle_animations();
+
+    EXPECT_EQ(list(), nullptr) << "the list stayed where the control was";
+}
+
+TEST_F(SelectTest, AListOpenedInTheTailOfAWheelGlideStaysOpen) {
+    const ttk::Scroll *scroll = on_a_long_page();
+    const BLRect field = frame();
+    constexpr double STEP = 1.0 / 120.0;
+
+    canvas.root().wheel(-1.0, field.x + 10.0, field.y + 10.0);
+
+    for (double spent = 0.0; spent < 0.24; spent += STEP) {
+        canvas.frame_at(canvas.root().now() + STEP);
+    }
+
+    const double clicked = scroll->offset();
+
+    click_frame();
+    settle_animations();
+
+    ASSERT_GT(scroll->offset(), clicked) << "the glide ended before the click";
+    EXPECT_NE(list(), nullptr) << "the last pixels of the glide closed the list";
 }
 
 TEST_F(SelectTest, TheListOpensBelowTheFieldWhenItFits) {

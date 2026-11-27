@@ -5,6 +5,10 @@
 ### Fixed
 
 - A switch that moves while its marker slides no longer leaves the marker behind
+- A switch that narrows while its marker slides no longer leaves part of the marker outside it
+- An open dropdown list or menu closes when its control scrolls or moves, instead of staying behind
+- Dragging a scroll bar no longer jumps when the page moves the scroller during the drag
+- A card held in a reorderable grid stays under the pointer while the grid scrolls, and drops where it is shown
 
 ## 1.17.1 - 2026-11-26
 

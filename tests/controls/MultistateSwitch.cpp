@@ -427,6 +427,27 @@ TEST_F(SwitchTest, AMarkerSlidingWhileTheSwitchMovesStaysInside) {
     EXPECT_TRUE(canvas.matches_full());
 }
 
+TEST_F(SwitchTest, AFillingSwitchNarrowedMidSlideLeavesNothingPastItsEdge) {
+    constexpr double NARROW = 150.0;
+
+    make()->fill();
+    control->set_current(30);
+    settle();
+    control->set_current(10);
+    canvas.frame_at(canvas.root().now() + 0.01);
+    static_cast<controls::Holder *>(control->parent())->spot.w = NARROW;
+    canvas.root().relayout();
+    settle();
+
+    const BLRectI past{static_cast<int>(BOX.x + NARROW) + 1,
+                       static_cast<int>(BOX.y),
+                       static_cast<int>(BOX.w - NARROW) - 1,
+                       static_cast<int>(BOX.h)};
+
+    EXPECT_EQ(controls::count_near(canvas, past, ttk::Theme::palette().accentSoft, 4), 0)
+            << "the marker was left past the right edge";
+}
+
 TEST_F(SwitchTest, AValueNoChoiceHasRemovesTheMarker) {
     make();
     control->set_current(20);

@@ -1257,6 +1257,22 @@ TEST_F(Routed, PressElsewhereDismissesAndCarriesOn) {
     EXPECT_EQ(root.grabbed(), other);
 }
 
+TEST_F(Routed, ARelayoutKeepsThePopupButMovingTheOwnerDismissesIt) {
+    tests::Probe *select = on(root.content(), {0, 0, WIDTH, HEIGHT}, "select");
+    int closed = 0;
+
+    root.set_dismiss([&] { ++closed; }, select);
+    root.relayout();
+    root.settle();
+
+    ASSERT_EQ(closed, 0) << "a relayout closed the popup of an owner it left in place";
+
+    select->place({0, 20, WIDTH, HEIGHT}, tests::fonts());
+    root.settle();
+
+    EXPECT_EQ(closed, 1) << "the popup stayed behind a moved owner";
+}
+
 TEST_F(Routed, PressInsideThePopupKeepsItOpen) {
     tests::Probe *item = popup({10, 30, 40, 20}, "item");
     int closed = 0;
