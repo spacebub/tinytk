@@ -23,6 +23,7 @@
 #include "ttk/toolkit/Event.h"
 #include "ttk/toolkit/Root.h"
 #include "ttk/toolkit/controls/Select.h"
+#include "ttk/toolkit/controls/TextBox.h"
 #include "ttk/toolkit/layout/Box.h"
 #include "ttk/toolkit/layout/Scroll.h"
 
@@ -992,5 +993,98 @@ TEST_F(SelectTest, ALongHeadingIsElidedBeforeThePadding) {
 
     ASSERT_GE(box.y, 0.0);
     EXPECT_EQ(std::ranges::count(padding, padding.front()), std::ssize(padding)) << "the heading ran past the row";
+}
+
+class EditableSelectTest : public SelectTest {
+protected:
+    std::vector<std::string> typed;
+
+    void make_editable() {
+        make();
+        select->editable([this](const std::string &text) { typed.push_back(text); });
+        canvas.root().relayout();
+        canvas.frame();
+    }
+
+    [[nodiscard]] ttk::Widget *input() {
+        const BLRect box = frame();
+
+        return select->at(box.x + 20.0, box.y + (box.h / 2.0));
+    }
+
+    [[nodiscard]] std::string text() { return static_cast<ttk::TextBox *>(input())->text(); }
+
+    void click_text() {
+        const BLRect box = frame();
+
+        controls::click(canvas.root(), box.x + 20.0, box.y + (box.h / 2.0));
+    }
+
+    void click_chevron() {
+        const BLRect box = frame();
+
+        controls::click(canvas.root(), box.x + box.w - 16.0, box.y + (box.h / 2.0));
+    }
+};
+
+TEST_F(EditableSelectTest, TheTextTakesTypingAndOnlyTheChevronOpensTheList) {
+    make_editable();
+    click_text();
+
+    EXPECT_FALSE(select->open());
+    EXPECT_EQ(canvas.root().focused(), input());
+
+    click_chevron();
+
+    EXPECT_TRUE(select->open());
+}
+
+TEST_F(EditableSelectTest, EveryEditIsReportedAndReturnShowsWhatTheOwnerAccepted) {
+    make_editable();
+    click_text();
+    canvas.root().wrote("7");
+
+    EXPECT_EQ(typed, std::vector<std::string>{"7"});
+
+    select->set_text("MAP07");
+
+    EXPECT_EQ(text(), "7") << "the input is left alone while the user types";
+    EXPECT_TRUE(canvas.root().key(key(Code::Return)));
+    EXPECT_EQ(canvas.root().focused(), select);
+    EXPECT_EQ(text(), "MAP07");
+}
+
+TEST_F(EditableSelectTest, AClickIntoTheInputSelectsTheShownText) {
+    make_editable();
+    select->set_current(1);
+    click_text();
+    canvas.root().wrote("x");
+
+    EXPECT_EQ(typed, std::vector<std::string>{"x"});
+}
+
+TEST_F(EditableSelectTest, APickMadeFromTheInputShowsAtOnce) {
+    make_editable();
+    click_text();
+    canvas.root().wrote("x");
+    click_chevron();
+    click_row(1);
+
+    ASSERT_EQ(picked, std::vector<int>{1});
+
+    select->set_current(1);
+
+    EXPECT_EQ(text(), "Option 1");
+}
+
+TEST_F(EditableSelectTest, TheTextShowsWhileNoOptionIsCurrent) {
+    make_editable();
+    select->set_text("Custom");
+
+    EXPECT_EQ(text(), "Custom");
+
+    select->set_current(2);
+
+    EXPECT_EQ(text(), "Option 2");
 }
 }

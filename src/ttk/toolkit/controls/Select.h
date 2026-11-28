@@ -17,6 +17,7 @@
 
 #include "ttk/draw/Anim.h"
 #include "ttk/toolkit/controls/Label.h"
+#include "ttk/toolkit/controls/TextBox.h"
 #include "ttk/toolkit/layout/Box.h"
 
 namespace ttk {
@@ -28,6 +29,9 @@ namespace ttk {
 //!
 //! Picking an option does not change \ref current() by itself. It reports the index through the `selected`
 //! callback, and the owner calls \ref set_current() to accept it.
+//!
+//! An \ref editable() select also takes typed text. The field left of the chevron is then a text input, and
+//! only a click on the chevron opens the list.
 class Select : public Box {
 public:
     //! A heading row of the open list.
@@ -97,6 +101,17 @@ public:
     //! Sets \ref Widget::hint to `text` and returns this.
     Select *tooltip(std::string_view text);
 
+    //! Makes the field left of the chevron a text input that reports every edit to `typed`, and returns this.
+    //!
+    //! Like a pick, typing changes nothing by itself: the owner accepts the text with \ref set_current() or
+    //! \ref set_text(). The select leaves the input alone while it has focus, and shows what the owner accepted
+    //! once focus leaves it. A click into the input selects its text. Call it once
+    //! per select.
+    Select *editable(std::function<void(const std::string &)> typed);
+
+    //! Sets the text an \ref editable() select shows while no option is current. Empty shows the placeholder.
+    void set_text(std::string_view text);
+
     //! Tests whether the option list is open.
     [[nodiscard]] bool open() const { return _list != nullptr; }
 
@@ -137,13 +152,20 @@ public:
     bool advance(double now) override;
 
     //! Returns this select when `[x, y]` is inside the field and the select is visible and enabled, otherwise
-    //! null. The caption does not take the pointer.
+    //! null. The caption does not take the pointer. The input of an \ref editable() select takes the field
+    //! left of the chevron.
     Widget *at(double x, double y) override;
 
 private:
     void show();
 
+    [[nodiscard]] std::string_view shown() const;
+
+    // Puts the shown text in the input, unless the user is typing in it.
+    void reshow();
+
     Label *_caption = nullptr;
+    TextBox *_input = nullptr;
 
     BLRect _frame{};
 
@@ -153,6 +175,7 @@ private:
     std::vector<Heading> _headings;
 
     std::string _placeholder = "(Default)";
+    std::string _text;
 
     int _current = -1;
     bool _clearable = false;

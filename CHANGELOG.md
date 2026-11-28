@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Select::editable` makes the field of a select a text input, so a value can be typed beside the listed
+  options. A click on the chevron still opens the list. `Select::set_text` shows a typed value
+
 ## 1.18.0 - 2026-11-28
 
 ### Added
