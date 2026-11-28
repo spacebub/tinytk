@@ -70,6 +70,12 @@ TextBox *TextBox::secret(const bool value) {
     return this;
 }
 
+TextBox *TextBox::select_on_focus(const bool value) {
+    _selectOnFocus = value;
+
+    return this;
+}
+
 std::string_view TextBox::shown(const size_t from, const size_t to) const {
     const size_t start = std::min(from, _text.size());
     const size_t end = std::min(to, _text.size());
@@ -333,16 +339,19 @@ bool TextBox::press(const Pointer &at) {
     }
 
     if (root() != nullptr) {
+        _focusing = _selectOnFocus && !focused();
         root()->focus(this);
 
-        move_to(offset_at(root()->type(), at.x), at.shift);
+        if (!_focusing) {
+            move_to(offset_at(root()->type(), at.x), at.shift);
+        }
     }
 
     return true;
 }
 
 void TextBox::drag(const Pointer &at) {
-    if (root() != nullptr) {
+    if (root() != nullptr && !_focusing) {
         move_to(offset_at(root()->type(), at.x), true);
     }
 }
@@ -469,6 +478,10 @@ void TextBox::gained_focus() {
     _showCaret = true;
     _blinked = now();
 
+    if (_selectOnFocus) {
+        select_all();
+    }
+
     wake();
 }
 
@@ -481,6 +494,10 @@ void TextBox::lost_focus() {
 
     _shift = 0.0;
     _anchor = _caret;
+
+    if (unfocused) {
+        unfocused();
+    }
 }
 
 BLRect TextBox::caret_box(Typeface &type, const BLFont &face) const {

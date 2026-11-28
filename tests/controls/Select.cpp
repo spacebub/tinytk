@@ -1087,4 +1087,113 @@ TEST_F(EditableSelectTest, TheTextShowsWhileNoOptionIsCurrent) {
 
     EXPECT_EQ(text(), "Option 2");
 }
+
+class ManualSelectTest : public EditableSelectTest {
+protected:
+    void make_manual(const int count = 3) {
+        make(count);
+        select->editable([this](const std::string &text) { typed.push_back(text); })->manual("Type a value", "TYPED");
+        canvas.root().relayout();
+        canvas.frame();
+    }
+
+    [[nodiscard]] ttk::TextBox *typer() const {
+        return static_cast<ttk::TextBox *>(select->children().back()->children().front().get());
+    }
+
+    void click_foot() {
+        const BLRect box = list()->box();
+
+        controls::click(canvas.root(), box.x + 40.0, box.y + box.h - 5.0 - (ROW / 2.0));
+    }
+
+    [[nodiscard]] std::uint32_t edge() {
+        const BLRect box = frame();
+
+        canvas.root().motion(390.0, 230.0);
+        settle_animations();
+        canvas.full();
+
+        return canvas.at(static_cast<int>(box.x + (box.w / 2.0)), static_cast<int>(std::round(box.y)));
+    }
+};
+
+TEST_F(ManualSelectTest, AManualSelectWithNoOptionsStillOpensOnTheFootRow) {
+    make_manual(0);
+    click_frame();
+
+    ASSERT_TRUE(select->open());
+
+    click_foot();
+
+    EXPECT_EQ(canvas.root().focused(), typer());
+}
+
+TEST_F(ManualSelectTest, AClickOnTheTextOpensTheListWhileManualIsOff) {
+    make_manual();
+    click_text();
+
+    EXPECT_TRUE(select->open());
+    EXPECT_FALSE(typer()->visible());
+}
+
+TEST_F(ManualSelectTest, TheFootRowShowsOnALongListAndTypesOverTheShownOption) {
+    make_manual(20);
+    select->set_current(1);
+    click_frame();
+
+    EXPECT_DOUBLE_EQ(list()->box().h, (10 * ROW) + 10.0);
+
+    click_foot();
+
+    EXPECT_FALSE(select->open());
+    EXPECT_TRUE(picked.empty());
+    EXPECT_EQ(canvas.root().focused(), typer());
+
+    canvas.root().wrote("x");
+
+    EXPECT_EQ(typed, std::vector<std::string>{"x"});
+}
+
+TEST_F(ManualSelectTest, LeavingWithManualOffHidesTheInput) {
+    make_manual();
+    click_frame();
+    click_foot();
+    canvas.root().wrote("x");
+
+    EXPECT_TRUE(canvas.root().key(key(Code::Return)));
+    EXPECT_FALSE(typer()->visible());
+    EXPECT_EQ(typer()->text(), "");
+}
+
+TEST_F(ManualSelectTest, ManualKeepsTheInputAndOutlinesTheFieldInTheWarning) {
+    make_manual();
+
+    const std::uint32_t plain = edge();
+    const ttk::Theme::Palette &palette = ttk::Theme::palette();
+
+    click_frame();
+    click_foot();
+    canvas.root().wrote("x");
+    select->set_manual(true);
+    select->set_text("x");
+    canvas.root().key(key(Code::Return));
+
+    EXPECT_TRUE(typer()->visible());
+    EXPECT_EQ(typer()->text(), "x");
+
+    const std::uint32_t typed = edge();
+
+    EXPECT_NE(typed, plain);
+    EXPECT_TRUE(controls::leans(typed, palette.warning, palette.border));
+}
+
+TEST_F(ManualSelectTest, DownDoesNotReachTheFootRow) {
+    make_manual();
+    select->set_current(2);
+    canvas.root().focus(select);
+
+    EXPECT_FALSE(canvas.root().key(key(Code::Down)));
+    EXPECT_TRUE(picked.empty());
+}
 }

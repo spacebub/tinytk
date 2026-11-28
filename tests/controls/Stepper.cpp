@@ -150,15 +150,57 @@ TEST_F(StepperTest, PlusIsDisabledAtTheUpperEnd) {
     EXPECT_TRUE(stepped.empty());
 }
 
-TEST_F(StepperTest, ButtonsFollowTheValueAtTheNextLayout) {
+TEST_F(StepperTest, ButtonsFollowTheValueAtOnce) {
     make();
     stepper->set_value(9);
 
-    EXPECT_TRUE(plus()->enabled()) << "the buttons changed before a layout";
+    EXPECT_FALSE(plus()->enabled());
+}
 
+TEST_F(StepperTest, MinusComesBackWhenAClearedStepperIsSetWithoutALayout) {
+    make()->clearable(0, "Off");
+    stepper->set_value(0);
+
+    ASSERT_FALSE(minus()->enabled());
+
+    stepper->set_value(1);
+
+    EXPECT_TRUE(minus()->enabled());
+}
+
+TEST_F(StepperTest, AnEditableStepperReportsTypedNumbersClampedToTheRange) {
+    make()->editable()->clearable(0, "Off");
     relayout();
 
-    EXPECT_FALSE(plus()->enabled());
+    const BLRect &box = frame()->box();
+
+    controls::click(canvas.root(), box.x + (box.w / 2.0), box.y + (box.h / 2.0));
+
+    ASSERT_NE(canvas.root().focused(), nullptr);
+
+    canvas.root().wrote("5");
+    canvas.root().wrote("0");
+    canvas.root().key(key(Code::Backspace));
+    canvas.root().key(key(Code::Backspace));
+    canvas.root().wrote("x");
+
+    EXPECT_EQ(stepped, (std::vector<int>{5, 9, 5, 0}));
+}
+
+TEST_F(StepperTest, AStepFromTheEditableNumberLeavesTheInput) {
+    make()->editable();
+    relayout();
+
+    const BLRect &box = frame()->box();
+
+    controls::click(canvas.root(), box.x + (box.w / 2.0), box.y + (box.h / 2.0));
+
+    ASSERT_NE(canvas.root().focused(), nullptr);
+
+    click(plus());
+
+    EXPECT_EQ(canvas.root().focused(), nullptr);
+    EXPECT_EQ(stepped, std::vector<int>{2});
 }
 
 TEST_F(StepperTest, RangeMovesTheEnds) {

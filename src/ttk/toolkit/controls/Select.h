@@ -31,7 +31,8 @@ namespace ttk {
 //! callback, and the owner calls \ref set_current() to accept it.
 //!
 //! An \ref editable() select also takes typed text. The field left of the chevron is then a text input, and
-//! only a click on the chevron opens the list.
+//! only a click on the chevron opens the list. A \ref manual() select shows the input only once the user asks
+//! for it from the list.
 class Select : public Box {
 public:
     //! A heading row of the open list.
@@ -112,6 +113,22 @@ public:
     //! Sets the text an \ref editable() select shows while no option is current. Empty shows the placeholder.
     void set_text(std::string_view text);
 
+    //! Hides the input of an \ref editable() select behind a row named `row`, pinned below the rows of the open
+    //! list, and returns this. `tag` marks a typed value in the field.
+    //!
+    //! The field then looks and acts as a plain select. Picking the row shows the input with its text selected
+    //! and gives it focus, and calls no `selected`. Edits go to `typed` as before. The owner calls
+    //! \ref set_manual() to keep a typed value, and the input hides again when focus leaves it while manual is
+    //! off. The row takes no arrow key and does not count for the 9 row limit. Call it once per select.
+    Select *manual(std::string row, std::string tag);
+
+    //! Tells a \ref manual() select whether the value shown is typed. While it is, the input stays shown, the
+    //! field is outlined in the warning colour, and the tag is drawn in place of the badge.
+    void set_manual(bool value);
+
+    //! Tests whether the value shown is typed, as set by \ref set_manual().
+    [[nodiscard]] bool manual() const { return _manual; }
+
     //! Tests whether the option list is open.
     [[nodiscard]] bool open() const { return _list != nullptr; }
 
@@ -153,7 +170,7 @@ public:
 
     //! Returns this select when `[x, y]` is inside the field and the select is visible and enabled, otherwise
     //! null. The caption does not take the pointer. The input of an \ref editable() select takes the field
-    //! left of the chevron.
+    //! left of the chevron while it is shown.
     Widget *at(double x, double y) override;
 
 private:
@@ -161,7 +178,8 @@ private:
 
     [[nodiscard]] std::string_view shown() const;
 
-    // Puts the shown text in the input, unless the user is typing in it.
+    // Puts the shown text in the input, and hides the input of a manual select with manual off, unless the
+    // user is typing in it.
     void reshow();
 
     Label *_caption = nullptr;
@@ -176,9 +194,12 @@ private:
 
     std::string _placeholder = "(Default)";
     std::string _text;
+    std::string _foot;
+    std::string _tag;
 
     int _current = -1;
     bool _clearable = false;
+    bool _manual = false;
 
     std::function<void(int)> _selected;
 

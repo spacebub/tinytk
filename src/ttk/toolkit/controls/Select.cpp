@@ -7,6 +7,7 @@
  *	spacebub <spacebubs@proton.me>
  */
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 #include "ttk/draw/Glyphs.h"
@@ -26,6 +27,10 @@ constexpr int SHOWN = 9;
 
 // The chevron end of the field, which opens the list of an editable select.
 constexpr double CHEVRON = 32.0;
+
+constexpr int NONE = std::numeric_limits<int>::min();
+// What a pick of the foot row of a manual select reports.
+constexpr int FOOT = std::numeric_limits<int>::max();
 
 bool disabled_at(const std::vector<bool> &disabled, const int at) {
     return at >= 0 && std::cmp_less(at, disabled.size()) && disabled[static_cast<size_t>(at)];
@@ -55,32 +60,6 @@ Select::Select(std::string label, std::function<void(int)> selected)
 
 namespace {
 
-class Typed : public TextBox {
-public:
-    Typed(std::function<void(const std::string &)> edited, std::function<void()> left)
-        : TextBox(std::move(edited)), _left(std::move(left)) {}
-
-    // A click into the field takes the whole text, so typing replaces it.
-    bool press(const Pointer &at) override {
-        const bool fresh = !focused();
-        const bool taken = TextBox::press(at);
-
-        if (fresh && taken) {
-            select_all();
-        }
-
-        return taken;
-    }
-
-    void lost_focus() override {
-        TextBox::lost_focus();
-        _left();
-    }
-
-private:
-    std::function<void()> _left;
-};
-
 // The rows of an open Select, on the popup layer.
 class Options : public Widget {
 public:
@@ -89,6 +68,7 @@ public:
             std::vector<bool> disabled,
             const std::vector<Select::Heading> &headings,
             std::string placeholder,
+            std::string foot,
             const int current,
             const bool clearable,
             std::function<void(int)> chose)
@@ -96,6 +76,7 @@ public:
           _badges(std::move(badges)),
           _disabled(std::move(disabled)),
           _placeholder(std::move(placeholder)),
+          _foot(std::move(foot)),
           _current(current),
           _clearable(clearable),
           _chose(std::move(chose)) {
@@ -122,7 +103,7 @@ public:
     }
 
     void arrange(Typeface &type) override {
-        _scroll->place(BLRect{_box.x + 5.0, _box.y + 5.0, _box.w - 10.0, _box.h - 10.0}, type);
+        _scroll->place(BLRect{_box.x + 5.0, _box.y + 5.0, _box.w - 10.0, _box.h - 10.0 - foot_height()}, type);
         _scroll->set_reach(static_cast<double>(rows()) * ROW);
     }
 
@@ -132,7 +113,7 @@ public:
         painter.round(_box, Theme::radiusSmall, palette.raised);
         painter.outline(_box, Theme::radiusSmall, 1.0, palette.borderStrong);
 
-        painter.push(BLRect{_box.x + 5.0, _box.y + 5.0, _box.w - 10.0, _box.h - 10.0});
+        painter.push(_scroll->box());
 
         const double top = _box.y + 5.0 - _scroll->offset();
 
@@ -169,7 +150,7 @@ public:
 
             if (lit) {
                 painter.round(line, Theme::radiusSmall, palette.accentSoft);
-            } else if (std::cmp_equal(row, _over) && !disabled) {
+            } else if (at == _over && !disabled) {
                 painter.round(line, Theme::radiusSmall, palette.hover);
             }
 
@@ -203,6 +184,28 @@ public:
 
         painter.pop();
 
+        if (!_foot.empty()) {
+            const BLRect line{_box.x + 5.0, foot_top() + 2.0, _box.w - 10.0, ROW - 2.0};
+            constexpr float weight = 1.0F;
+            const double side = Glyphs::span(weight);
+
+            if (_over == FOOT) {
+                painter.round(line, Theme::radiusSmall, palette.hover);
+            }
+
+            painter.fill(BLRect{_box.x + 1.0, foot_top(), _box.w - 2.0, 1.0}, palette.border);
+            Glyphs::draw(painter.context(),
+                         Glyphs::Glyph::Edit,
+                         BLPoint{line.x + 10.0, line.y + ((line.h - side) / 2.0)},
+                         weight,
+                         palette.muted);
+            painter.label(painter.font(400, Theme::fontBody),
+                          BLRect{line.x + 18.0 + side, line.y, line.w - 28.0 - side, line.h},
+                          Align::Start,
+                          _foot,
+                          palette.muted);
+        }
+
         // The bar, which the scroller draws over its own box.
         _scroll->paint(painter);
     }
@@ -210,7 +213,7 @@ public:
     bool wheel(const double steps, const Pointer &at) override { return _scroll->wheel(steps, at); }
 
     void hover(const Pointer &at) override {
-        const int over = row_at(at.y);
+        const int over = option_under(at.y);
 
         if (over != _over) {
             _over = over;
@@ -222,7 +225,7 @@ public:
     void leave() override {
         Widget::leave();
 
-        _over = -1;
+        _over = NONE;
     }
 
     // The rows are drawn by this, not by the scroller, so the list answers the
@@ -232,28 +235,23 @@ public:
             return nullptr;
         }
 
-        return _scroll->scrollable() && x >= _box.x + _box.w - 5.0 - Theme::lane ? static_cast<Widget *>(_scroll)
-                                                                                 : this;
+        return _scroll->scrollable() && x >= _box.x + _box.w - 5.0 - Theme::lane && y < foot_top()
+                       ? static_cast<Widget *>(_scroll)
+                       : this;
     }
 
     bool press(const Pointer &at) override { return holds(at.x, at.y) && at.x < _box.x + _box.w - Theme::lane; }
 
     [[nodiscard]] Cursor cursor_at(double /*x*/, const double y) const override {
-        const int row = row_at(y);
+        const int option = option_under(y);
 
-        return row >= 0 && unpicked(option_at(static_cast<size_t>(row))) ? Cursor::Default : cursor;
+        return option != NONE && unpicked(option) ? Cursor::Default : cursor;
     }
 
     void release(const Pointer &at) override {
-        const int row = row_at(at.y);
+        const int option = option_under(at.y);
 
-        if (row < 0 || !_chose) {
-            return;
-        }
-
-        const int option = option_at(static_cast<size_t>(row));
-
-        if (unpicked(option)) {
+        if (unpicked(option) || !_chose) {
             return;
         }
 
@@ -267,7 +265,7 @@ public:
     [[nodiscard]] double height() const {
         const int shown = std::min(static_cast<int>(rows()), SHOWN);
 
-        return std::max(44.0, (shown * ROW) + 10.0);
+        return std::max(44.0, (shown * ROW) + 10.0 + foot_height());
     }
 
 private:
@@ -305,15 +303,31 @@ private:
         return row >= 0 && std::cmp_less(row, rows()) ? row : -1;
     }
 
+    // The option under `y`, FOOT for the foot row, below -1 for a heading, or NONE.
+    [[nodiscard]] int option_under(const double y) const {
+        if (!_foot.empty() && y >= foot_top()) {
+            return FOOT;
+        }
+
+        const int row = row_at(y);
+
+        return row < 0 ? NONE : option_at(static_cast<size_t>(row));
+    }
+
+    [[nodiscard]] double foot_height() const { return _foot.empty() ? 0.0 : ROW; }
+
+    [[nodiscard]] double foot_top() const { return _scroll->box().y + _scroll->box().h; }
+
     std::vector<std::string> _options;
     std::vector<std::string> _badges;
     std::vector<bool> _disabled;
     std::vector<int> _rows;
     std::vector<std::string> _headings;
     std::string _placeholder;
+    std::string _foot;
 
     int _current = -1;
-    int _over = -1;
+    int _over = NONE;
     bool _clearable = false;
 
     std::function<void(int)> _chose;
@@ -413,16 +427,35 @@ Select *Select::tooltip(const std::string_view text) {
 }
 
 Select *Select::editable(std::function<void(const std::string &)> typed) {
-    _input = static_cast<Box *>(children().back().get())->append(std::make_unique<Typed>(std::move(typed), [this] {
-        _input->set_text(shown());
-    }));
-    _input->stretch = 1.0;
+    _input = static_cast<Box *>(children().back().get())->append(std::make_unique<TextBox>(std::move(typed)));
+    _input->select_on_focus()->stretch = 1.0;
+    _input->unfocused = [this] { reshow(); };
     _input->placeholder(_placeholder);
     _input->accepted = [this] { root()->focus(this); };
 
     reshow();
 
     return this;
+}
+
+Select *Select::manual(std::string row, std::string tag) {
+    _foot = std::move(row);
+    _tag = std::move(tag);
+
+    reshow();
+
+    return this;
+}
+
+void Select::set_manual(const bool value) {
+    if (_manual == value) {
+        return;
+    }
+
+    _manual = value;
+
+    reshow();
+    invalidate();
 }
 
 void Select::set_text(const std::string_view text) {
@@ -444,6 +477,7 @@ std::string_view Select::shown() const {
 void Select::reshow() {
     if (_input != nullptr && !_input->focused()) {
         _input->set_text(shown());
+        _input->set_visible(_foot.empty() || _manual);
     }
 }
 
@@ -452,6 +486,9 @@ double Select::natural_width(Typeface &type) {
 }
 
 void Select::arrange(Typeface &type) {
+    const double tag = _tag.empty() ? 0.0 : type.width(type.at(600, Theme::fontTiny), _tag) + 16.0;
+
+    static_cast<Box *>(children().back().get())->pad(12.0, 0.0, CHEVRON + tag, 0.0);
     Box::arrange(type);
 
     _frame = children().back()->box();
@@ -459,18 +496,30 @@ void Select::arrange(Typeface &type) {
 }
 
 void Select::show() {
-    if (_list != nullptr || root() == nullptr || _options.empty()) {
+    if (_list != nullptr || root() == nullptr || (_options.empty() && _foot.empty())) {
         return;
     }
 
-    auto made = std::make_unique<Options>(
-            _options, _badges, _disabled, _headings, _placeholder, _current, _clearable, [this](const int index) {
-                close();
+    const auto chose = [this](const int index) {
+        close();
 
-                if (_selected) {
-                    _selected(index);
-                }
-            });
+        if (index == FOOT) {
+            _input->set_visible(true);
+            root()->focus(_input);
+        } else if (_selected) {
+            _selected(index);
+        }
+    };
+    auto made = std::make_unique<Options>(_options,
+                                          _badges,
+                                          _disabled,
+                                          _headings,
+                                          _placeholder,
+                                          _foot,
+                                          // A typed value is no row of the list, the placeholder row least of all.
+                                          _current < 0 && (_manual || !_text.empty()) ? NONE : _current,
+                                          _clearable,
+                                          chose);
 
     const Options *raw = made.get();
     const double tall = raw->height();
@@ -518,7 +567,8 @@ Widget *Select::at(const double x, const double y) {
         return nullptr;
     }
 
-    return _input != nullptr && x < _frame.x + _frame.w - CHEVRON ? static_cast<Widget *>(_input) : this;
+    return _input != nullptr && _input->visible() && x < _frame.x + _frame.w - CHEVRON ? static_cast<Widget *>(_input)
+                                                                                       : this;
 }
 
 bool Select::press(const Pointer & /*at*/) {
@@ -619,12 +669,13 @@ void Select::paint(const Painter &painter) {
     painter.outline(_frame,
                     Theme::radiusSmall,
                     1.0,
-                    Theme::alpha(open() || (_input != nullptr && _input->focused())
-                                         ? palette.accent
-                                         : Theme::mix(palette.border, palette.borderStrong, lit),
+                    Theme::alpha(open() || (_input != nullptr && _input->focused()) ? palette.accent
+                                 : _manual ? palette.warning
+                                           : Theme::mix(palette.border, palette.borderStrong, lit),
                                  dim));
 
-    const std::string_view badge = _current >= 0 && std::cmp_less(_current, _badges.size())
+    const std::string_view badge = _manual ? std::string_view(_tag)
+                                   : _current >= 0 && std::cmp_less(_current, _badges.size())
                                            ? std::string_view(_badges[static_cast<size_t>(_current)])
                                            : std::string_view();
 
@@ -638,12 +689,12 @@ void Select::paint(const Painter &painter) {
                       BLRect{_frame.x + _frame.w - CHEVRON - taken - 8.0, _frame.y, taken + 2.0, _frame.h},
                       Align::Start,
                       badge,
-                      Theme::alpha(palette.faint, dim));
+                      Theme::alpha(_manual ? palette.warning : palette.faint, dim));
 
         room -= taken + 8.0;
     }
 
-    if (_input == nullptr) {
+    if (_input == nullptr || !_input->visible()) {
         const std::string_view text = shown();
 
         painter.label(

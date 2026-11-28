@@ -56,6 +56,11 @@ public:
     //! Only the drawing changes. \ref text() and copying to the clipboard still give the real text.
     TextBox *secret(bool value = true);
 
+    //! Sets whether gaining focus selects the whole text, so typing replaces it, and returns this.
+    //!
+    //! The press that gives the field focus then keeps that selection instead of placing the caret.
+    TextBox *select_on_focus(bool value = true);
+
     //! Selects the whole text, with the caret at the end.
     void select_all();
 
@@ -65,6 +70,9 @@ public:
     //! Called when Escape is pressed while the field has focus. While it is null, Escape is not consumed and
     //! passes on to the parent.
     std::function<void()> cancelled;
+
+    //! Called when the field loses focus.
+    std::function<void()> unfocused;
 
     //! Returns \ref Widget::fixedWidth when it is set, otherwise 120 pixels.
     double natural_width(Typeface &type) override;
@@ -150,6 +158,10 @@ private:
     bool _mono = false;
     bool _readOnly = false;
     bool _secret = false;
+    bool _selectOnFocus = false;
+
+    // The press under way gave the field focus, so it keeps the whole text selected.
+    bool _focusing = false;
     mutable std::string _dots;
 
     double _blinked = 0.0;

@@ -6,6 +6,15 @@
 
 - `Select::editable` makes the field of a select a text input, so a value can be typed beside the listed
   options. A click on the chevron still opens the list. `Select::set_text` shows a typed value
+- `Select::manual` hides the input of an editable select behind a row at the foot of the list. A kept typed
+  value shows a tag and a warning outline
+- `Stepper::editable` lets the number of a stepper be typed
+- `TextBox::select_on_focus` selects the whole text when the field gains focus, and `TextBox::unfocused` is
+  called when it loses focus
+
+### Fixed
+
+- The buttons of a stepper follow a new value or range at once, not at the next layout
 
 ## 1.18.0 - 2026-11-28
 

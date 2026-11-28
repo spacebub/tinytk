@@ -16,10 +16,26 @@
 #include "ttk/toolkit/controls/Stepper.h"
 
 #include "ttk/draw/Glyphs.h"
+#include "ttk/system/Text.h"
 #include "ttk/toolkit/layout/Box.h"
-#include "ttk/toolkit/layout/Spacer.h"
 
 namespace ttk {
+namespace {
+
+// Drawn only while typed in. The stepper paints the value otherwise.
+class Entry : public TextBox {
+public:
+    using TextBox::TextBox;
+
+    void paint(const Painter &painter) override {
+        if (focused()) {
+            TextBox::paint(painter);
+        }
+    }
+};
+
+}
+
 Stepper::Stepper(std::string label, std::function<void(int)> stepped)
     : Box(Flow::Column), _stepped(std::move(stepped)) {
     spacing(6.0);
@@ -41,7 +57,7 @@ Stepper::Stepper(std::string label, std::function<void(int)> stepped)
     _less->fixedWidth = 30.0;
     _less->fixedHeight = 30.0;
 
-    frame->append(std::make_unique<Spacer>());
+    frame->append(Box::row())->align(Place::Centre)->stretch = 1.0;
 
     _more = frame->append(std::make_unique<GlyphButton>(Glyphs::Glyph::Plus, [this] { step(1); }));
     _more->size(30.0);
@@ -53,6 +69,8 @@ Stepper *Stepper::range(const int from, const int to) {
     _from = from;
     _to = to;
 
+    refresh();
+
     return this;
 }
 
@@ -60,6 +78,8 @@ Stepper *Stepper::clearable(const int offValue, std::string placeholder) {
     _clearable = true;
     _off = offValue;
     _placeholder = std::move(placeholder);
+
+    refresh();
 
     return this;
 }
@@ -70,6 +90,32 @@ Stepper *Stepper::tooltip(const std::string_view text) {
     return this;
 }
 
+Stepper *Stepper::editable() {
+    Widget *middle = children().back()->children()[1].get();
+
+    _input = middle->append(std::make_unique<Entry>([this](const std::string &text) { typed(text); }));
+    _input->select_on_focus()->mono()->fixedWidth = 40.0;
+    _input->unfocused = [this] { _input->set_text(shown()); };
+    _input->set_text(shown());
+    _input->accepted = [this] { root()->focus(nullptr); };
+
+    return this;
+}
+
+void Stepper::typed(const std::string &text) const {
+    if (!_stepped) {
+        return;
+    }
+
+    if (Text::trim(text).empty() && _clearable) {
+        _stepped(_off);
+    } else if (Text::is_int(text)) {
+        const int number = Text::to_int(text);
+
+        _stepped(_clearable && number < _from ? _off : std::clamp(number, _from, _to));
+    }
+}
+
 void Stepper::set_value(const int value) {
     if (_value == value) {
         return;
@@ -77,10 +123,20 @@ void Stepper::set_value(const int value) {
 
     _value = value;
 
+    if (_input != nullptr && !_input->focused()) {
+        _input->set_text(shown());
+    }
+
+    refresh();
     invalidate();
 }
 
 void Stepper::step(const int by) const {
+    // Out of the input, so the stepped value shows at once.
+    if (_input != nullptr && _input->focused()) {
+        root()->focus(nullptr);
+    }
+
     if (unset()) {
         if (by > 0 && _stepped) {
             _stepped(_from);
@@ -107,6 +163,14 @@ void Stepper::arrange(Typeface &type) {
 
     _frame = children().back()->box();
 
+    refresh();
+}
+
+void Stepper::refresh() const {
+    if (_input != nullptr) {
+        _input->set_enabled(enabled());
+    }
+
     _less->set_enabled(enabled() && !unset() && (_clearable || _value > _from));
     _more->set_enabled(enabled() && (unset() || _value < _to));
 }
@@ -119,14 +183,16 @@ void Stepper::paint(const Painter &painter) {
     painter.outline(
             _frame, Theme::radiusSmall, 1.0, Theme::alpha(hovered() ? palette.borderStrong : palette.border, dim));
 
-    const std::string number = unset() ? std::string() : std::to_string(_value);
+    const std::string number = shown();
     const std::string_view said = unset() ? std::string_view(_placeholder) : std::string_view(number);
 
-    painter.label(painter.font(Typeface::pick(unset() ? 400 : 600, !unset()), Theme::fontBody),
-                  _frame,
-                  Align::Centre,
-                  said,
-                  Theme::alpha(unset() ? palette.faint : palette.text, dim));
+    if (_input == nullptr || !_input->focused()) {
+        painter.label(painter.font(Typeface::pick(unset() ? 400 : 600, !unset()), Theme::fontBody),
+                      _frame,
+                      Align::Centre,
+                      said,
+                      Theme::alpha(unset() ? palette.faint : palette.text, dim));
+    }
 
     Box::paint(painter);
 }
