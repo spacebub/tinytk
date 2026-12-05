@@ -18,6 +18,7 @@
 #include "ttk/draw/Theme.h"
 #include "ttk/toolkit/layout/Box.h"
 #include "ttk/toolkit/layout/Collapsible.h"
+#include "ttk/toolkit/layout/Scroll.h"
 
 namespace {
 using tests::Block;
@@ -589,5 +590,84 @@ TEST_F(Heading, EveryFrameOfTheSlideMatchesAFullRepaint) {
 
         ASSERT_TRUE(canvas.matches_full()) << "closing, frame " << frame;
     }
+}
+
+// A panel in a scroller 240 tall, its closed heading on the bottom edge of the view and more content under it.
+class Followed : public ::testing::Test {
+protected:
+    static constexpr double FILLER = 240.0 - PANEL_CLOSED;
+
+    void SetUp() override {
+        if (!tests::fonts_loaded()) {
+            GTEST_SKIP() << "no font installed";
+        }
+
+        scroll = canvas.root().content()->append(std::make_unique<ttk::Scroll>());
+
+        auto *column = static_cast<ttk::Box *>(scroll->hold(ttk::Box::column()));
+
+        column->append(std::make_unique<Block>(10.0, FILLER, UNDER));
+        panel = column->append(
+                std::make_unique<ttk::CollapsiblePanel>("Section", [this](const bool open) { panel->set_open(open); }));
+        column->append(std::make_unique<Block>(10.0, 400.0, UNDER));
+
+        canvas.frame_at(START);
+        canvas.frame_at(START);
+    }
+
+    void open(const double body, const bool click) {
+        panel->body()->append(std::make_unique<Block>(10.0, body, INSIDE));
+        canvas.root().set_now(START);
+
+        if (click) {
+            const double y = panel->box().y + 30.0;
+
+            canvas.root().press(ttk::Pointer{.x = 100, .y = y});
+            canvas.root().release(ttk::Pointer{.x = 100, .y = y});
+        } else {
+            panel->set_open(true);
+        }
+
+        for (int frame = 0; frame <= 30; ++frame) {
+            canvas.frame_at(START + (frame / 60.0));
+        }
+    }
+
+    tests::Canvas canvas;
+    ttk::Scroll *scroll = nullptr;
+    ttk::CollapsiblePanel *panel = nullptr;
+};
+
+TEST_F(Followed, AClickOpenScrollsToTheBottomOfThePanel) {
+    open(BODY, true);
+
+    EXPECT_EQ(scroll->offset(), BODY + 16.0);
+}
+
+TEST_F(Followed, APanelTallerThanTheViewStopsWithItsHeadingAtTheTop) {
+    open(400.0, true);
+
+    EXPECT_EQ(scroll->offset(), FILLER);
+}
+
+TEST_F(Followed, AnOpenAfterFollowOpenScrollsLikeAClick) {
+    panel->follow_open();
+    open(BODY, false);
+
+    EXPECT_EQ(scroll->offset(), BODY + 16.0);
+}
+
+TEST_F(Followed, ARequestThatOpensNothingIsDropped) {
+    panel->follow_open();
+    panel->set_open(false);
+    open(BODY, false);
+
+    EXPECT_EQ(scroll->offset(), 0.0);
+}
+
+TEST_F(Followed, AnOpenNotFromAClickLeavesTheScrollAlone) {
+    open(BODY, false);
+
+    EXPECT_EQ(scroll->offset(), 0.0);
 }
 }

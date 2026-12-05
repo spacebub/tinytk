@@ -10,6 +10,7 @@
 #define TTK_LAYOUT_COLLAPSIBLE_H
 
 
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -28,11 +29,24 @@
 #include "ttk/toolkit/layout/Spacer.h"
 
 namespace ttk {
+namespace detail {
+// Scrolls the box into view, at most a view tall so the top stays in sight.
+inline void show_whole(const Widget &widget) {
+    const BLRect &box = widget.box();
+
+    for (Widget *up = widget.parent(); up != nullptr; up = up->parent()) {
+        if (BLRect view{}; up->clips(view)) {
+            up->reveal(BLRect{box.x, box.y, box.w, std::min(box.h, view.h)});
+        }
+    }
+}
+}
+
 //! Panel with a heading row that folds its body away.
 //!
 //! The heading shows a turning chevron and the title, then an optional \ref pill(), a faint status text set by
 //! \ref set_said() and a row of \ref tools() at the right. The body slides open and shut below it. The panel
-//! starts closed.
+//! starts closed. When a click opens it, the panel scrolls into view as it slides, never past its heading.
 class CollapsiblePanel : public Panel {
 public:
     //! Creates a closed panel titled `title`.
@@ -80,9 +94,15 @@ public:
     //! Returns the pill shown after the title. It is hidden until the caller shows it.
     [[nodiscard]] Pill *pill() const { return _pill; }
 
+    //! Makes the next opening scroll the panel into view, as a click on the heading does. For a control in
+    //! \ref tools() that opens the panel.
+    void follow_open() { _follow = true; }
+
     //! Opens or closes the panel, turning the chevron and sliding the body over 0.22 seconds. Does nothing
     //! when the panel is already in that state.
     void set_open(const bool open) {
+        _follow = _follow && open && !_open;
+
         if (_open == open) {
             return;
         }
@@ -173,6 +193,7 @@ public:
     //! Calls the `folded` callback given to the constructor when the press ends over the heading.
     void release(const Pointer &at) override {
         if (on_head(at.x, at.y) && _folded) {
+            _follow = !_open;
             _folded(!_open);
         }
     }
@@ -203,6 +224,12 @@ public:
     //! Steps the chevron and the slide, asking for a new layout each frame while they run, and returns
     //! whether either is still running.
     bool advance(const double now) override {
+        // The box is from the layout before the last step, so the follow runs a frame past the slide.
+        if (_follow && _open) {
+            detail::show_whole(*this);
+            _follow = _slide.live();
+        }
+
         _turn.advance(now);
         _slide.advance(now);
 
@@ -214,7 +241,7 @@ public:
 
         invalidate();
 
-        if (!_turn.live() && !_slide.live()) {
+        if (!_turn.live() && !_slide.live() && !(_follow && _open)) {
             _settling = false;
 
             return false;
@@ -252,12 +279,14 @@ private:
     bool _open = false;
     bool _overHead = false;
     bool _settling = false;
+    bool _follow = false;
 };
 
 //! Heading with a turning chevron that folds the content below it, without a panel around either.
 //!
 //! The heading row is 18 pixels tall and shows the chevron, the title in section style and a faint status
-//! text set by \ref set_said(). The body slides open 12 pixels below it. The heading starts closed.
+//! text set by \ref set_said(). The body slides open 12 pixels below it. The heading starts closed. When a click
+//! opens it, the body scrolls into view as it slides, never past the heading.
 class DisclosureHeading : public Widget {
 public:
     //! Creates a closed heading titled `title`.
@@ -365,6 +394,7 @@ public:
     //! Calls the `turned` callback given to the constructor when the press ends over the heading row.
     void release(const Pointer &at) override {
         if (on_head(at.y) && _turned) {
+            _follow = !_open;
             _turned();
         }
     }
@@ -402,6 +432,12 @@ public:
     //! Steps the chevron and the slide, asking for a new layout each frame while they run, and returns
     //! whether either is still running.
     bool advance(const double now) override {
+        // The box is from the layout before the last step, so the follow runs a frame past the slide.
+        if (_follow && _open) {
+            detail::show_whole(*this);
+            _follow = _slide.live();
+        }
+
         _turn.advance(now);
         _slide.advance(now);
 
@@ -411,7 +447,7 @@ public:
 
         invalidate();
 
-        if (!_turn.live() && !_slide.live()) {
+        if (!_turn.live() && !_slide.live() && !(_follow && _open)) {
             _settling = false;
 
             return false;
@@ -442,6 +478,7 @@ private:
     bool _open = false;
     bool _over = false;
     bool _settling = false;
+    bool _follow = false;
 };
 }
 

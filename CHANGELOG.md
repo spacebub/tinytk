@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `CollapsiblePanel::follow_open` makes the next opening scroll into view, for a control in the heading that
+  opens the panel
+
+### Changed
+
+- `CollapsiblePanel` and `DisclosureHeading` scroll into view while a click opens them. A section taller than
+  the view stops with its heading at the top
+
 ## 1.20.0 - 2026-12-05
 
 ### Added
