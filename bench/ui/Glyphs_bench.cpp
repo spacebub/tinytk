@@ -38,7 +38,7 @@ void Glyphs_draw(benchmark::State &state) {
 
     const auto which = static_cast<ttk::Glyphs::Glyph>(state.range(0));
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         ttk::Glyphs::draw(canvas.context(), which, BLPoint{32, 32}, 1.4F, ttk::Theme::palette().text);
     }
 
@@ -54,7 +54,7 @@ BENCHMARK(Glyphs_draw)
 void Glyphs_draw_turned(benchmark::State &state) {
     bench::Canvas canvas(128, 128);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         ttk::Glyphs::draw(
                 canvas.context(), ttk::Glyphs::Glyph::Down, BLPoint{32, 32}, 1.4F, ttk::Theme::palette().muted, 90.0F);
     }
@@ -65,7 +65,7 @@ void Glyphs_draw_turned(benchmark::State &state) {
 BENCHMARK(Glyphs_draw_turned);
 
 void Glyphs_span(benchmark::State &state) {
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(ttk::Glyphs::span(1.4F));
     }
 }
@@ -73,7 +73,7 @@ void Glyphs_span(benchmark::State &state) {
 BENCHMARK(Glyphs_span);
 
 void Svg_parse(benchmark::State &state) {
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         BLPath path;
 
         benchmark::DoNotOptimize(ttk::Svg::parse(COG, path));
@@ -84,7 +84,7 @@ void Svg_parse(benchmark::State &state) {
 BENCHMARK(Svg_parse);
 
 void Svg_glyph(benchmark::State &state) {
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(ttk::Svg::glyph(COG, 24.0F, 16.0F));
     }
 }
@@ -95,7 +95,7 @@ BENCHMARK(Svg_glyph);
 void Paint_shadow_cached(benchmark::State &state) {
     benchmark::DoNotOptimize(&ttk::Paint::shadow(244, 232, ttk::Theme::radius, 24.0, ttk::Theme::palette().shadow));
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(&ttk::Paint::shadow(244, 232, ttk::Theme::radius, 24.0, ttk::Theme::palette().shadow));
     }
 }
@@ -110,7 +110,7 @@ void Paint_shadow_built(benchmark::State &state) {
 
     int wide = 200;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         wide = wide > 400 ? 200 : wide + 1;
 
         benchmark::DoNotOptimize(
@@ -121,7 +121,7 @@ void Paint_shadow_built(benchmark::State &state) {
 BENCHMARK(Paint_shadow_built)->Arg(4)->Arg(10);
 
 void Paint_bleed(benchmark::State &state) {
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(ttk::Paint::bleed(24.0));
     }
 }
@@ -129,7 +129,7 @@ void Paint_bleed(benchmark::State &state) {
 BENCHMARK(Paint_bleed);
 
 void Paint_down(benchmark::State &state) {
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(ttk::Paint::down(BLRect{0, 0, 244, 138}));
     }
 }
@@ -142,7 +142,7 @@ void Paint_cover(benchmark::State &state) {
 
     const BLImage &art = artwork();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         ttk::Paint::cover(canvas.context(), BLRect{0, 0, 244, 138}, art, ttk::Theme::radius);
     }
 
@@ -157,7 +157,7 @@ void Paint_blit_aligned(benchmark::State &state) {
 
     const BLImage &art = artwork();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         canvas.context().blit_image(BLPoint{16, 16}, art);
     }
 
@@ -171,7 +171,7 @@ void Paint_blit_fractional(benchmark::State &state) {
 
     const BLImage &art = artwork();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         canvas.context().blit_image(BLPoint{16.5, 16.5}, art);
     }
 

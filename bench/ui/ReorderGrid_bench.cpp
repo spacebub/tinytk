@@ -65,7 +65,7 @@ void ReorderGrid_measure(benchmark::State &state) {
     double width = 1180.0;
     double direction = -4.0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         width += direction;
 
         if (width < 900.0 || width > 1400.0) {
@@ -86,7 +86,7 @@ void ReorderGrid_measure_sections(benchmark::State &state) {
     double width = 1180.0;
     double direction = -4.0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         width += direction;
 
         if (width < 900.0 || width > 1400.0) {
@@ -106,9 +106,9 @@ BENCHMARK(ReorderGrid_measure_sections)->Arg(64)->Arg(512);
 void ReorderGrid_cell_of(benchmark::State &state) {
     const auto count = static_cast<int>(state.range(0));
 
-    Shelf shelf(count);
+    const Shelf shelf(count);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         for (int index = 0; index < count; ++index) {
             const int at = shelf.grid.slot(index);
 
@@ -125,9 +125,9 @@ BENCHMARK(ReorderGrid_cell_of)->Arg(8)->Arg(64)->Arg(512);
 void ReorderGrid_cell_of_sections(benchmark::State &state) {
     const auto count = static_cast<int>(state.range(0));
 
-    Shelf shelf(count, true);
+    const Shelf shelf(count, true);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         for (int index = 0; index < count; ++index) {
             const int at = shelf.grid.slot(index);
 
@@ -149,7 +149,7 @@ void ReorderGrid_carried(benchmark::State &state) {
     const double y = shelf.grid.cell_y(1) + 40.0;
     double x = left;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         x = x > left + 900.0 ? left : x + 14.0;
 
         shelf.grid.carried(64, x, y);
@@ -170,7 +170,7 @@ void ReorderGrid_carried_sections(benchmark::State &state) {
     const double bottom = shelf.grid.height(false);
     double y = 0.0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         y = y > bottom ? 0.0 : y + 40.0;
 
         shelf.grid.carried(count, x, y);
@@ -185,9 +185,9 @@ BENCHMARK(ReorderGrid_carried_sections)->Arg(64)->Arg(512);
 void ReorderGrid_offsets(benchmark::State &state) {
     const auto count = static_cast<int>(state.range(0));
 
-    Shelf shelf(count);
+    const Shelf shelf(count);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(shelf.grid.offsets(shelf.held));
     }
 
@@ -199,9 +199,9 @@ BENCHMARK(ReorderGrid_offsets)->Arg(8)->Arg(64)->Arg(512);
 void ReorderGrid_offsets_sections(benchmark::State &state) {
     const auto count = static_cast<int>(state.range(0));
 
-    Shelf shelf(count, true);
+    const Shelf shelf(count, true);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(shelf.grid.offsets(shelf.held));
     }
 

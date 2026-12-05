@@ -83,7 +83,7 @@ TEST_F(MarkdownTest, HeadingsTakeTheAnchorsGitHubGivesThem) {
 
     view->set_rich(ttk::Markdown::parse(source));
 
-    ttk::Scroll *scroll = controls::mount(canvas, std::move(held), BOX);
+    const ttk::Scroll *scroll = controls::mount(canvas, std::move(held), BOX);
 
     controls::click(canvas.root(), view->box().x + 4.0, view->box().y + 6.0);
     canvas.frame();

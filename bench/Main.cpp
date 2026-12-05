@@ -8,6 +8,8 @@
  */
 #include <cstdio>
 #include <cstring>
+#include <exception>
+#include <print>
 #include <string>
 #include <vector>
 
@@ -17,7 +19,9 @@
 #include "support/Sandbox.h"
 #include "ttk/system/Paths.h"
 
-int main(int argc, char **argv) {
+namespace {
+
+int run(int argc, char *argv[]) {
     bench::Sandbox::enter();
 
     ttk::Paths::set_application("tinytk-bench");
@@ -27,7 +31,7 @@ int main(int argc, char **argv) {
     }
 
     if (!bench::fonts_loaded()) {
-        std::fputs("No system face could be loaded, and the interface benchmarks need one.\n", stderr);
+        std::println(stderr, "No system face could be loaded, and the interface benchmarks need one.");
 
         return 1;
     }
@@ -62,4 +66,20 @@ int main(int argc, char **argv) {
     bench::Sandbox::leave();
 
     return 0;
+}
+
+}
+
+int main(int argc, char *argv[]) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception &trouble) {
+        // NOLINTNEXTLINE(cert-err33-c,modernize-use-std-print): std::println can throw here of all places.
+        std::fprintf(stderr, "ttk_bench stopped: %s\n", trouble.what());
+    } catch (...) {
+        // NOLINTNEXTLINE(cert-err33-c,modernize-use-std-print)
+        std::fputs("ttk_bench stopped: something that gave no account of itself\n", stderr);
+    }
+
+    return 1;
 }

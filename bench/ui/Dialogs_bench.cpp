@@ -50,7 +50,7 @@ ttk::DialogLayer *stacked(const int count) {
 void DialogLayer_paint(benchmark::State &state) {
     stacked(static_cast<int>(state.range(0)));
 
-    for (auto _ : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(sheet().full());
     }
 }
@@ -58,7 +58,7 @@ void DialogLayer_paint(benchmark::State &state) {
 void DialogLayer_relayout(benchmark::State &state) {
     stacked(static_cast<int>(state.range(0)));
 
-    for (auto _ : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet().ui().relayout();
         sheet().settle();
     }
@@ -70,7 +70,7 @@ void DialogLayer_cardFrame(benchmark::State &state) {
 
     const BLRect part{(sheet().width() / 2.0) - 120.0, (sheet().height() / 2.0) - 20.0, 240.0, 40.0};
 
-    for (auto _ : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet().ui().damage(part);
         benchmark::DoNotOptimize(sheet().frame());
     }
@@ -80,7 +80,7 @@ void DialogLayer_cardFrame(benchmark::State &state) {
 void DialogLayer_showOver(benchmark::State &state) {
     ttk::DialogLayer *layer = stacked(1);
 
-    for (auto _ : state) {
+    for ([[maybe_unused]] const auto step : state) {
         layer->show(std::make_unique<ttk::ConfirmDialog>("Discard", "Changes are lost.", "Discard", true, [] {}));
         sheet().frame_at(sheet().tick(1.0));
         sheet().frame_at(sheet().tick(1.0));

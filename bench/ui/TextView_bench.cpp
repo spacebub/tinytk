@@ -74,7 +74,7 @@ void TextView_stream(benchmark::State &state) {
     console.flush(CAP);
     console.canvas.frame();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         console.flush(count);
         benchmark::DoNotOptimize(console.canvas.frame());
     }
@@ -91,7 +91,7 @@ void TextView_frame_again(benchmark::State &state) {
     console.flush(CAP);
     console.canvas.frame();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         console.scroll->invalidate();
         benchmark::DoNotOptimize(console.canvas.frame());
     }
@@ -106,7 +106,7 @@ void TextView_append(benchmark::State &state) {
 
     console.flush(CAP);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         console.flush(count);
     }
 
@@ -125,7 +125,7 @@ void TextView_press(benchmark::State &state) {
     const BLRect box = console.scroll->box();
     const ttk::Pointer at{.x = box.x + 300.0, .y = box.y + (box.h / 2.0)};
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(console.view->press(at));
     }
 }
@@ -141,7 +141,7 @@ void Typeface_draw_once_many_runs(benchmark::State &state) {
     const BLFont &font = type.at(ttk::Typeface::mono, ttk::Theme::fontSmall);
     size_t at = 0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         type.draw_once(canvas.context(),
                        font,
                        BLPoint{8.0, 8.0},

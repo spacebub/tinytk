@@ -37,8 +37,8 @@ void Json_read_file(benchmark::State &state) {
     const auto groups = static_cast<int>(state.range(0));
     const std::filesystem::path &path = bench::Fixtures::json_file(groups, 16);
 
-    for ([[maybe_unused]] auto step : state) {
-        ttk::Json::Doc doc = ttk::Json::read_file(path);
+    for ([[maybe_unused]] const auto step : state) {
+        const ttk::Json::Doc doc = ttk::Json::read_file(path);
 
         if (!doc.valid()) {
             state.SkipWithError("the file did not parse");
@@ -57,8 +57,8 @@ BENCHMARK(Json_read_file)->Arg(8)->Arg(64)->Arg(512);
 void Json_read_data(benchmark::State &state) {
     const std::string &data = text(64, 16);
 
-    for ([[maybe_unused]] auto step : state) {
-        ttk::Json::Doc doc = ttk::Json::read_data(data);
+    for ([[maybe_unused]] const auto step : state) {
+        const ttk::Json::Doc doc = ttk::Json::read_data(data);
 
         benchmark::DoNotOptimize(doc.root());
     }
@@ -72,9 +72,9 @@ void Json_obj_get_string(benchmark::State &state) {
     const std::string &data = text(64, 16);
     const ttk::Json::Doc doc = ttk::Json::read_data(data);
 
-    yyjson_val *root = doc.root();
+    const yyjson_val *root = doc.root();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(ttk::Json::obj_get_string(root, "active"));
     }
 }
@@ -85,7 +85,7 @@ void Json_build_and_write(benchmark::State &state) {
     const auto rows = static_cast<int>(state.range(0));
     const std::filesystem::path at = bench::Sandbox::scratch("json") / "out.json";
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         const ttk::Json::Builder builder;
 
         yyjson_mut_val *root = builder.new_object();

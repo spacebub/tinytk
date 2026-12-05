@@ -175,7 +175,7 @@ TEST_F(RichTextTest, PointsAtLinks) {
     text.link("a link", "https://example.com");
     text.text(" and text");
 
-    ttk::TextView *view = show(std::move(text));
+    const ttk::TextView *view = show(std::move(text));
     const BLRect box = view->box();
 
     EXPECT_EQ(view->cursor_at(box.x + 4.0, box.y + 6.0), ttk::Cursor::Pointer);
@@ -184,7 +184,7 @@ TEST_F(RichTextTest, PointsAtLinks) {
 
 TEST_F(RichTextTest, AnchorLinkScrollsTheBlockToTheTop) {
     ttk::Scroll *scroll = nullptr;
-    ttk::TextView *view = scrolled(far_heading(), scroll);
+    const ttk::TextView *view = scrolled(far_heading(), scroll);
 
     controls::click(canvas.root(), view->box().x + 4.0, view->box().y + 6.0);
     canvas.frame();
@@ -233,7 +233,7 @@ TEST_F(RichTextTest, ASelectionRepaintsAsAFullFrameWould) {
     text.cell();
     text.text("b");
 
-    ttk::TextView *view = show(std::move(text));
+    const ttk::TextView *view = show(std::move(text));
 
     canvas.frame();
     controls::sweep(canvas.root(), BOX.x + 10.0, BOX.y + 10.0, BOX.x + 60.0, BOX.y + 120.0);

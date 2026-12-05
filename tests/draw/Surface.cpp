@@ -92,7 +92,7 @@ TEST(Surface, AttachMakesATargetDamagedWhole) {
 }
 
 TEST(Surface, AttachFailsWithoutPixels) {
-    for (const auto [w, h] : {std::pair{0, 10}, std::pair{10, 0}, std::pair{-4, 10}, std::pair{0, 0}}) {
+    for (const auto &[w, h] : {std::pair{0, 10}, std::pair{10, 0}, std::pair{-4, 10}, std::pair{0, 0}}) {
         ttk::Surface surface;
 
         EXPECT_FALSE(surface.attach(w, h)) << w << "x" << h;

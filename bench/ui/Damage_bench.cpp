@@ -73,7 +73,7 @@ void add_all(benchmark::State &state, const std::vector<BLRect> &regions) {
 
     damage.resize(WIDE, TALL);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         damage.clear();
 
         for (const BLRect &region : regions) {
@@ -114,7 +114,7 @@ void shift_all(benchmark::State &state) {
 
         damage.resize(WIDE, TALL);
 
-        for ([[maybe_unused]] auto step : state) {
+        for ([[maybe_unused]] const auto step : state) {
             damage.clear();
 
             for (const BLRect &region : regions) {
@@ -142,7 +142,7 @@ void damage_root(benchmark::State &state, const std::vector<BLRect> &regions) {
 
     size_t taken = 0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         for (const BLRect &region : regions) {
             root.damage(region);
         }
@@ -179,11 +179,11 @@ void Root_scattered_repaint(benchmark::State &state) {
         held->add(std::make_unique<ttk::Label>("Card " + std::to_string(at)));
     }
 
-    ttk::Wrap *made = bench::mount(canvas, std::move(held), static_cast<double>(WIDE), static_cast<double>(TALL));
+    const ttk::Wrap *made = bench::mount(canvas, std::move(held), static_cast<double>(WIDE), static_cast<double>(TALL));
 
     canvas.full();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         const auto &children = made->children();
 
         for (size_t at = 0; at < children.size(); at += 3) {

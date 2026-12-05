@@ -227,7 +227,7 @@ TEST_F(TextEditTest, AltTabTypesNothing) {
 }
 
 TEST_F(TextEditTest, AKeyOnTheCogReachesTheCog) {
-    ttk::TextEdit *edit = make("abc", BOX, ttk::TextEdit::Cog::Shown);
+    const ttk::TextEdit *edit = make("abc", BOX, ttk::TextEdit::Cog::Shown);
     ttk::Widget *cog = edit->children().front().get();
 
     canvas.root().focus(cog);
@@ -1991,7 +1991,7 @@ TEST_F(TextEditTest, SelectingElsewhereDropsTheOldSelection) {
 }
 
 TEST_F(TextEditTest, ShiftDoubleClickDropsTheExtendedSelection) {
-    ttk::TextEdit *edit = focused(numbered_lines(8));
+    const ttk::TextEdit *edit = focused(numbered_lines(8));
 
     canvas.root().set_now(10.0);
     press_cell(edit, 0, 1);
@@ -2267,9 +2267,11 @@ TEST_F(DecoratedTest, InksInTheTextColourPaintAsNoInksDo) {
     const std::vector<std::uint32_t> plain = controls::pixels_in(canvas, area);
     const BLRgba32 text = ttk::Theme::palette().text;
 
-    decorator.runs = {Ink{.from = 0, .to = 6, .tone = text},
-                      Ink{.from = 7, .to = 11, .tone = text},
-                      Ink{.from = 13, .to = 16, .tone = text}};
+    decorator.runs = {
+            Ink{.from = 0, .to = 6, .tone = text},
+            Ink{.from = 7, .to = 11, .tone = text},
+            Ink{.from = 13, .to = 16, .tone = text},
+    };
     edit->decorate(&decorator);
     canvas.full();
 
@@ -2519,7 +2521,7 @@ TEST_F(TextEditTest, OnSelectSeesTheNewCaret) {
 }
 
 TEST_F(TextEditTest, SpotIsTheCellACharacterTakesOnScreen) {
-    ttk::TextEdit *edit = focused("one\ntwo");
+    const ttk::TextEdit *edit = focused("one\ntwo");
     const BLRect at = edit->spot(5);
 
     EXPECT_NEAR(at.x, BOX.x + PAD_X + cw, 0.01);
@@ -2597,7 +2599,7 @@ TEST_F(TextEditTest, GoToBeforeTheFirstLayoutScrollsAtIt) {
     made->set_text(numbered_lines(200));
     made->go_to(120);
 
-    ttk::TextEdit *edit = controls::mount(canvas, std::move(made), BOX);
+    const ttk::TextEdit *edit = controls::mount(canvas, std::move(made), BOX);
     const double rows = view_height() / lh;
 
     press_cell(edit, std::floor(rows / 2.0), 0);

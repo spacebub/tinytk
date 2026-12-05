@@ -85,7 +85,7 @@ struct Session {
 
     ttk::Root &root() { return canvas.ui(); }
 
-    ttk::Box *entry(const std::string &name) {
+    [[nodiscard]] ttk::Box *entry(const std::string &name) const {
         ttk::Box *made = page->append(ttk::Box::row());
 
         made->spacing(ttk::Theme::gap)->cross(ttk::Box::Place::Centre);
@@ -181,6 +181,8 @@ struct Session {
 
         std::vector<std::string> options;
 
+        options.reserve(24);
+
         for (int at = 0; at < 24; ++at) {
             options.push_back("Option " + std::to_string(at) + " "
                               + bench::Fixtures::words(2, static_cast<unsigned>(at)));
@@ -254,7 +256,7 @@ struct Session {
 
             context.clear_all();
 
-            for (int at = 1; at < static_cast<int>(ttk::Glyphs::Glyph::Count) && at < 18; ++at) {
+            for (int at = 1; at < 18; ++at) {
                 ttk::Glyphs::draw(context,
                                   static_cast<ttk::Glyphs::Glyph>(at),
                                   BLPoint{(at * 34.0) + 4.0, 4.0},
@@ -268,14 +270,15 @@ struct Session {
         picture->fixedWidth = sheet.width();
         picture->fixedHeight = sheet.height();
 
-        ttk::CardGrid *grid =
-                entry("Card grid")
-                        ->append(std::make_unique<ttk::CardGrid>(ttk::ReorderGrid::Metrics{.bleed = 0.0,
-                                                                                           .gutter = 16.0,
-                                                                                           .top = 0.0,
-                                                                                           .narrowest = 250.0,
-                                                                                           .row_height = 152.0,
-                                                                                           .step = 8.0}));
+        ttk::CardGrid *grid = entry("Card grid")
+                                      ->append(std::make_unique<ttk::CardGrid>(ttk::ReorderGrid::Metrics{
+                                              .bleed = 0.0,
+                                              .gutter = 16.0,
+                                              .top = 0.0,
+                                              .narrowest = 250.0,
+                                              .row_height = 152.0,
+                                              .step = 8.0,
+                                      }));
 
         grid->stretch = 1.0;
 
@@ -289,10 +292,14 @@ struct Session {
             card->working = at == 4;
             card->progress = 0.4;
             card->draggable = true;
-            card->tags = {{.text = at % 2 == 0 ? "even" : "odd",
-                           .kind = at % 2 == 0 ? ttk::Pill::Kind::Success : ttk::Pill::Kind::Muted,
-                           .dot = at % 2 == 0,
-                           .hint = "A badge on the card"}};
+            card->tags = {
+                    {
+                            .text = at % 2 == 0 ? "even" : "odd",
+                            .kind = at % 2 == 0 ? ttk::Pill::Kind::Success : ttk::Pill::Kind::Muted,
+                            .dot = at % 2 == 0,
+                            .hint = "A badge on the card",
+                    },
+            };
             clickable.push_back(card);
         }
 
@@ -311,14 +318,14 @@ struct Session {
     }
 
     // Centres of what the pointer visits, in window coordinates, after the scroll has settled.
-    std::vector<BLPoint> stops() const {
+    [[nodiscard]] std::vector<BLPoint> stops() const {
         std::vector<BLPoint> out;
 
         for (const ttk::Widget *one : clickable) {
             const BLRect at = one->box();
 
             if (at.y + at.h > 0.0 && at.y < TALL) {
-                out.push_back(BLPoint{at.x + (at.w / 2.0), at.y + (at.h / 2.0)});
+                out.emplace_back(at.x + (at.w / 2.0), at.y + (at.h / 2.0));
             }
         }
 
@@ -367,7 +374,7 @@ void click(ttk::Root &root, const BLPoint at) {
 }
 
 void Session_build(benchmark::State &state) {
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         Session made;
 
         benchmark::DoNotOptimize(&made);
@@ -379,7 +386,7 @@ BENCHMARK(Session_build)->Unit(benchmark::kMicrosecond);
 void Session_full_frame(benchmark::State &state) {
     Session made;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(made.canvas.full());
     }
 }
@@ -393,11 +400,11 @@ void Session_hover_sweep(benchmark::State &state) {
 
     for (int y = 10; y < TALL; y += 37) {
         for (int x = 0; x < WIDE; x += 12) {
-            path.push_back(BLPoint{static_cast<double>((y / 37) % 2 == 0 ? x : WIDE - x), static_cast<double>(y)});
+            path.emplace_back(static_cast<double>((y / 37) % 2 == 0 ? x : WIDE - x), static_cast<double>(y));
         }
     }
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         for (const BLPoint at : path) {
             made.root().motion(at.x, at.y);
             made.tick();
@@ -423,7 +430,7 @@ void Session_wheel_scroll(benchmark::State &state) {
         }
     }
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         for (const double way : {-1.0, 1.0}) {
             for (int notch = 0; notch < 16; ++notch) {
                 made.root().wheel(way, 640.0, 400.0);
@@ -452,7 +459,7 @@ void Session_tab_cycle(benchmark::State &state) {
     Session made;
     int presses = 0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         for (int at = 0; at < 40; ++at) {
             made.root().focus_next(at >= 20);
             made.tick();
@@ -475,7 +482,7 @@ void Session_type_line(benchmark::State &state) {
     made.root().focus(made.box);
     made.tick();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         for (const char letter : word) {
             made.root().wrote(std::string(1, letter));
             made.tick();
@@ -501,7 +508,7 @@ void Session_type_editor(benchmark::State &state) {
     made.root().focus(made.edit);
     made.tick();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         for (int at = 0; at < 12; ++at) {
             made.root().wrote("word ");
             made.tick();
@@ -538,7 +545,7 @@ void Session_type_wide_line(benchmark::State &state) {
     made.edit->go_to(0);
     made.tick();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         made.root().wrote("x");
         made.tick();
         made.root().key(ttk::Key{.code = ttk::Code::Backspace});
@@ -555,7 +562,7 @@ void Session_click_controls(benchmark::State &state) {
     Session made;
     const std::vector<BLPoint> stops = made.stops();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         for (const BLPoint at : stops) {
             click(made.root(), at);
             made.tick();
@@ -584,7 +591,7 @@ void Session_select_popup(benchmark::State &state) {
     const BLRect at = made.select->box();
     const BLPoint middle{at.x + (at.w / 2.0), at.y + (at.h / 2.0)};
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         click(made.root(), middle);
         made.tick();
 
@@ -615,7 +622,7 @@ BENCHMARK(Session_select_popup)->Unit(benchmark::kMicrosecond);
 void Session_menu(benchmark::State &state) {
     Session made;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         made.open_menu();
         made.tick();
 
@@ -637,7 +644,7 @@ BENCHMARK(Session_menu)->Unit(benchmark::kMicrosecond);
 void Session_dialogs(benchmark::State &state) {
     Session made;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         made.dialogs->show(std::make_unique<ttk::ConfirmDialog>(
                 "Throw it away?", "It cannot be brought back.", "Throw away", true, [] {}));
 
@@ -669,15 +676,19 @@ void Session_toasts(benchmark::State &state) {
     Session made;
     std::vector<ttk::Notice> notices;
 
+    notices.reserve(4);
+
     for (int at = 0; at < 4; ++at) {
-        notices.push_back(ttk::Notice{.id = at,
-                                      .severity = static_cast<ttk::Severity>(at % 4),
-                                      .title = "Notice " + std::to_string(at),
-                                      .body = bench::Fixtures::paragraph(1),
-                                      .duration = 4000});
+        notices.push_back(ttk::Notice{
+                .id = at,
+                .severity = static_cast<ttk::Severity>(at % 4),
+                .title = "Notice " + std::to_string(at),
+                .body = bench::Fixtures::paragraph(1),
+                .duration = 4000,
+        });
     }
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         made.toasts->set_messages(notices);
 
         for (int at = 0; at < 30; ++at) {
@@ -701,7 +712,7 @@ void Session_tooltips(benchmark::State &state) {
     Session made;
     const std::vector<BLPoint> stops = made.stops();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         for (const BLPoint at : stops) {
             made.root().motion(at.x, at.y);
 
@@ -730,7 +741,7 @@ BENCHMARK(Session_tooltips)->Unit(benchmark::kMicrosecond);
 void Session_idle_animation(benchmark::State &state) {
     Session made;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         made.tick();
     }
 
@@ -746,7 +757,7 @@ void Session_card_drag(benchmark::State &state) {
     made.scroll->scroll_to(made.scroll->reach());
     made.tick();
 
-    ttk::Widget *card = nullptr;
+    const ttk::Widget *card = nullptr;
 
     for (ttk::Widget *one : made.clickable) {
         if (dynamic_cast<ttk::Card *>(one) != nullptr && one->box().y > 0.0 && one->box().y + one->box().h < TALL) {
@@ -761,7 +772,7 @@ void Session_card_drag(benchmark::State &state) {
         return;
     }
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         const BLRect at = card->box();
         const double x = at.x + 40.0;
         const double y = at.y + 40.0;
@@ -791,7 +802,7 @@ void Session_resize(benchmark::State &state) {
     Session made;
     int frames = 0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         for (int at = 0; at < 16; ++at) {
             const int wide = WIDE - (at * 24);
             const int tall = TALL - (at * 12);
@@ -820,7 +831,7 @@ void Session_shade_flip(benchmark::State &state) {
     Session made;
     int flips = 0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         ttk::Theme::set_mode(flips++ % 2 == 0 ? ttk::Theme::Mode::Light : ttk::Theme::Mode::Dark);
         made.root().damage_all();
         made.tick();
@@ -837,7 +848,7 @@ void Format_paths(benchmark::State &state) {
     const std::string path =
             "/home/user/.local/share/session/a/path/that/is/elided/from/the/middle/when/room/runs/out.txt";
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(ttk::Format::pretty_path(path));
         benchmark::DoNotOptimize(ttk::Format::fit_path(path, 40));
         benchmark::DoNotOptimize(ttk::Format::directory_of(path));

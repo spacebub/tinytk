@@ -205,16 +205,18 @@ TEST_F(Tip, ShortTextStaysOnOneLine) {
 
     const double line = tips->drawn().h;
 
-    for (const char *said : {"Add files",
-                             "Add a port",
-                             "Open folder",
-                             "Text files",
-                             "Remove every file from this profile",
-                             "Group actions",
-                             "Drag to move",
-                             "Clear the list",
-                             "New group",
-                             "Copy the command line"}) {
+    for (const char *said : {
+                 "Add files",
+                 "Add a port",
+                 "Open folder",
+                 "Text files",
+                 "Remove every file from this profile",
+                 "Group actions",
+                 "Drag to move",
+                 "Clear the list",
+                 "New group",
+                 "Copy the command line",
+         }) {
         point("", 1.0);
         at(2.0);
         raise(said, 3.0);

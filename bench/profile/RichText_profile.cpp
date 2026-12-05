@@ -9,9 +9,11 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <print>
 #include <string>
 
 #include "support/Canvas.h"
@@ -25,15 +27,17 @@
 
 // Runs every stage of showing a document a fixed number of times, for a profiler to sample.
 // Usage: ttk_rich_profile [rounds] [file.md]
-int main(int argc, char **argv) {
+namespace {
+
+int run(const int argc, char *argv[]) {
     bench::Sandbox::enter();
 
     if (!bench::fonts_loaded()) {
-        std::fputs("No system face could be loaded.\n", stderr);
+        std::println(stderr, "No system face could be loaded.");
         return 1;
     }
 
-    const int rounds = argc > 1 ? std::atoi(argv[1]) : 50;
+    const int rounds = argc > 1 ? static_cast<int>(std::strtol(argv[1], nullptr, 10)) : 50;
     std::string source;
 
     if (argc > 2) {
@@ -77,15 +81,15 @@ int main(int argc, char **argv) {
         open += since(start);
         start = Clock::now();
 
-        for (double width = 400.0; width <= 1200.0; width += 40.0) {
+        for (int width = 400; width <= 1200; width += 40) {
             view->natural_height(canvas.type(), width);
         }
 
         fold += since(start);
         start = Clock::now();
 
-        for (double offset = 0.0; offset + scroller->box().h < scroller->reach(); offset += 48.0) {
-            scroller->scroll_to(offset);
+        for (int step = 0; (step * 48.0) + scroller->box().h < scroller->reach(); ++step) {
+            scroller->scroll_to(step * 48.0);
             canvas.frame();
             ++frames;
         }
@@ -103,17 +107,33 @@ int main(int argc, char **argv) {
         select += since(start);
 
         if (copied.empty()) {
-            std::fputs("The document copied as nothing.\n", stderr);
+            std::println(stderr, "The document copied as nothing.");
             return 1;
         }
     }
 
-    std::printf("rounds %d, %zu scroll frames, %.1f px tall\n", rounds, frames, scroller->reach());
-    std::printf("parse  %8.3f ms a round\n", parse / rounds);
-    std::printf("open   %8.3f ms a round\n", open / rounds);
-    std::printf("fold   %8.3f ms a round, 21 widths\n", fold / rounds);
-    std::printf("scroll %8.3f ms a round, %.3f ms a frame\n", scroll / rounds, scroll / static_cast<double>(frames));
-    std::printf("select %8.3f ms a round\n", select / rounds);
+    std::println("rounds {}, {} scroll frames, {:.1f} px tall", rounds, frames, scroller->reach());
+    std::println("parse  {:8.3f} ms a round", parse / rounds);
+    std::println("open   {:8.3f} ms a round", open / rounds);
+    std::println("fold   {:8.3f} ms a round, 21 widths", fold / rounds);
+    std::println("scroll {:8.3f} ms a round, {:.3f} ms a frame", scroll / rounds, scroll / static_cast<double>(frames));
+    std::println("select {:8.3f} ms a round", select / rounds);
 
     return 0;
+}
+
+}
+
+int main(int argc, char *argv[]) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception &trouble) {
+        // NOLINTNEXTLINE(cert-err33-c,modernize-use-std-print): std::println can throw here of all places.
+        std::fprintf(stderr, "ttk_rich_profile stopped: %s\n", trouble.what());
+    } catch (...) {
+        // NOLINTNEXTLINE(cert-err33-c,modernize-use-std-print)
+        std::fputs("ttk_rich_profile stopped: something that gave no account of itself\n", stderr);
+    }
+
+    return 1;
 }

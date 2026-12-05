@@ -18,7 +18,7 @@ namespace {
 void Markdown_parse(benchmark::State &state) {
     const std::string source = bench::Fixtures::markdown(static_cast<int>(state.range(0)));
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(ttk::Markdown::parse(source));
     }
 

@@ -478,7 +478,7 @@ TEST_F(Routed, DraggedFilesAreOfferedUpTheChainUntilOneWouldTakeThem) {
 
 TEST_F(Routed, DraggedFilesMovingOffTheTakerEndItsDrag) {
     tests::Probe *list = popup({0, 0, 100, 50}, "list");
-    tests::Probe *other = popup({0, 50, 100, 50}, "other");
+    const tests::Probe *other = popup({0, 50, 100, 50}, "other");
 
     list->takesFiles = true;
     root.drag_files(10, 10);
@@ -544,7 +544,7 @@ TEST_F(Routed, ADragThatLeavesTheWindowEndsAtTheTaker) {
 
 TEST_F(Routed, DroppedFilesGoToTheFirstWidgetUpTheChainThatTakesThem) {
     tests::Probe *list = popup({0, 0, 100, 100}, "list");
-    tests::Probe *row = on(list, {0, 0, 100, 20}, "row");
+    const tests::Probe *row = on(list, {0, 0, 100, 20}, "row");
 
     list->takesFiles = true;
     root.drag_files(10, 10);

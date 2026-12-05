@@ -954,8 +954,10 @@ TEST_F(Written, RowOfAnEmptyRunOrNoWidthDrawsNothing) {
 
 TEST_F(Written, BandedRowInTheRowsOwnToneMatchesThePlainRow) {
     const double top = painter.baseline(body(), {10, 10, 140, 30}) - body().metrics().ascent;
-    const std::vector<ttk::Typeface::Band> bands{{.from = 3.3, .to = 20.0, .tone = INK},
-                                                 {.from = 41.6, .to = 77.1, .tone = INK}};
+    const std::vector<ttk::Typeface::Band> bands{
+            {.from = 3.3, .to = 20.0, .tone = INK},
+            {.from = 41.6, .to = 77.1, .tone = INK},
+    };
 
     painter.row(body(), {10, 10, 140, 30}, "Row of a list", INK, bands);
     tests::fonts().draw_once(direct, body(), {10, top}, "Row of a list", INK, 140);

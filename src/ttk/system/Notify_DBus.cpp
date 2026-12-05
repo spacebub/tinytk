@@ -118,7 +118,7 @@ public:
 
 class Reader {
 public:
-    Reader(const std::string_view bytes, const bool swapped) : bytes(bytes), swapped(swapped) {}
+    Reader(const std::string_view message, const bool flipped) : bytes(message), swapped(flipped) {}
 
     [[nodiscard]] bool done() const { return at >= bytes.size(); }
 

@@ -40,7 +40,7 @@ void TextEdit_set_text(benchmark::State &state) {
     ttk::TextEdit *edit = bench::mount(canvas, std::make_unique<ttk::TextEdit>(), 960.0, 640.0);
     const std::string text = lines_of(count);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         edit->set_text(text);
     }
 
@@ -59,7 +59,7 @@ void TextEdit_paint(benchmark::State &state) {
     edit->set_text(lines_of(2000));
     bench::paint_once(canvas, *edit);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(bench::paint_once(canvas, *edit));
     }
 }
@@ -73,7 +73,7 @@ void TextEdit_rewrap(benchmark::State &state) {
 
     edit->set_text(lines_of(2000));
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         edit->wrapped(true);
         edit->wrapped(false);
     }
@@ -90,7 +90,7 @@ void TextEdit_type(benchmark::State &state) {
     edit->set_text(lines_of(2000));
     canvas.full();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         edit->wrote("x");
         benchmark::DoNotOptimize(canvas.frame());
     }
@@ -110,7 +110,7 @@ void TextEdit_caret_blink(benchmark::State &state) {
 
     double now = 0.0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         now += 0.6;
 
         benchmark::DoNotOptimize(canvas.frame_at(now));
@@ -128,7 +128,7 @@ void TextEdit_paint_strip(benchmark::State &state) {
     edit->set_text(lines_of(2000));
     canvas.full();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         canvas.ui().damage(BLRect{0.0, 400.0, 960.0, 3.0});
 
         benchmark::DoNotOptimize(canvas.frame());
@@ -150,12 +150,15 @@ public:
 
         for (std::size_t at = 0; at < 6 && at * 10 < text.size(); ++at) {
             out.push_back(ttk::TextEdit::Ink{
-                    .from = at * 10, .to = std::min(text.size(), (at * 10) + 6), .tone = tones[at % 3]});
+                    .from = at * 10,
+                    .to = std::min(text.size(), (at * 10) + 6),
+                    .tone = tones[at % 3],
+            });
         }
     }
 };
 
-double page_height(bench::Canvas &canvas, const int rows) {
+double page_height(const bench::Canvas &canvas, const int rows) {
     const BLFont &font = canvas.type().at(ttk::Typeface::mono, ttk::Theme::fontSmall);
 
     return (rows * std::ceil(canvas.type().line_height(font) + 4.0)) + 16.0;
@@ -176,7 +179,7 @@ void TextEdit_paint_page(benchmark::State &state) {
 
     bench::paint_once(canvas, *edit);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(bench::paint_once(canvas, *edit));
     }
 
@@ -201,7 +204,7 @@ void TextEdit_type_long(benchmark::State &state) {
 
     canvas.full();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         edit->wrote("x");
         benchmark::DoNotOptimize(canvas.frame());
     }

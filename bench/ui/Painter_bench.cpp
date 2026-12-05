@@ -48,7 +48,7 @@ const std::string &prose() {
 void Painter_fill(benchmark::State &state) {
     Sheet sheet;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet.painter().fill(BLRect{10, 10, 240, 42}, ttk::Theme::palette().surface);
     }
 
@@ -60,7 +60,7 @@ BENCHMARK(Painter_fill);
 void Painter_fill_culled(benchmark::State &state) {
     Sheet sheet(STRIP);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet.painter().fill(BLRect{10, 10, 240, 42}, ttk::Theme::palette().surface);
     }
 
@@ -72,7 +72,7 @@ BENCHMARK(Painter_fill_culled);
 void Painter_round(benchmark::State &state) {
     Sheet sheet;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet.painter().round(BLRect{10, 10, 240, 42}, ttk::Theme::radius, ttk::Theme::palette().surface);
     }
 
@@ -84,7 +84,7 @@ BENCHMARK(Painter_round);
 void Painter_outline(benchmark::State &state) {
     Sheet sheet;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet.painter().outline(BLRect{10, 10, 240, 42}, ttk::Theme::radius, 1.0, ttk::Theme::palette().border);
     }
 
@@ -96,7 +96,7 @@ BENCHMARK(Painter_outline);
 void Painter_outline_card(benchmark::State &state) {
     Sheet sheet;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet.painter().outline(BLRect{10, 10, 240, 180}, 8.0, 1.0, ttk::Theme::palette().border);
     }
 
@@ -108,7 +108,7 @@ BENCHMARK(Painter_outline_card);
 void Painter_outline_card_half(benchmark::State &state) {
     Sheet sheet;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet.painter().outline(BLRect{10.5, 10.5, 240, 180}, 8.0, 1.0, ttk::Theme::palette().border);
     }
 
@@ -120,7 +120,7 @@ BENCHMARK(Painter_outline_card_half);
 void Painter_outline_pill(benchmark::State &state) {
     Sheet sheet;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet.painter().outline(BLRect{10, 10.5, 64, 23}, 11.5, 1.0, ttk::Theme::palette().border);
     }
 
@@ -132,7 +132,7 @@ BENCHMARK(Painter_outline_pill);
 void Painter_circle(benchmark::State &state) {
     Sheet sheet;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet.painter().circle(BLPoint{64, 64}, 9.0, ttk::Theme::palette().accent);
     }
 
@@ -142,9 +142,9 @@ void Painter_circle(benchmark::State &state) {
 BENCHMARK(Painter_circle);
 
 void Painter_needed(benchmark::State &state) {
-    Sheet sheet;
+    const Sheet sheet;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(sheet.painter().needed(BLRect{10, 10, 240, 42}));
     }
 }
@@ -152,9 +152,9 @@ void Painter_needed(benchmark::State &state) {
 BENCHMARK(Painter_needed);
 
 void Painter_needed_culled(benchmark::State &state) {
-    Sheet sheet(STRIP);
+    const Sheet sheet(STRIP);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(sheet.painter().needed(BLRect{10, 10, 240, 42}));
     }
 }
@@ -162,12 +162,12 @@ void Painter_needed_culled(benchmark::State &state) {
 BENCHMARK(Painter_needed_culled);
 
 void Painter_width(benchmark::State &state) {
-    Sheet sheet;
+    const Sheet sheet;
 
     const BLFont &font = sheet.painter().font(ttk::Typeface::regular, ttk::Theme::fontBody);
     const std::string run = "Ultra-Violence";
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(sheet.painter().width(font, run));
     }
 }
@@ -175,12 +175,12 @@ void Painter_width(benchmark::State &state) {
 BENCHMARK(Painter_width);
 
 void Painter_elide(benchmark::State &state) {
-    Sheet sheet;
+    const Sheet sheet;
 
     const BLFont &font = sheet.painter().font(ttk::Typeface::regular, ttk::Theme::fontBody);
     const std::string run = "/games/doom/addons/Eviternity II RC1.wad";
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(&sheet.painter().elide(font, run, 180.0));
     }
 }
@@ -193,7 +193,7 @@ void Painter_text(benchmark::State &state) {
     const BLFont &font = sheet.painter().font(ttk::Typeface::regular, ttk::Theme::fontBody);
     const std::string run = "Knee Deep in the Dead";
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet.painter().text(font, BLPoint{10, 10}, run, ttk::Theme::palette().text);
     }
 
@@ -209,7 +209,7 @@ void Painter_label(benchmark::State &state) {
     const BLFont &font = sheet.painter().font(ttk::Typeface::regular, ttk::Theme::fontBody);
     const std::string run = "/games/doom/addons/Eviternity II RC1.wad";
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet.painter().label(font, BLRect{10, 10, 240, 24}, ttk::Align::Start, run, ttk::Theme::palette().text);
     }
 
@@ -223,7 +223,7 @@ void Painter_tracked(benchmark::State &state) {
 
     const BLFont &font = sheet.painter().font(ttk::Typeface::semibold, ttk::Theme::fontTiny);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet.painter().tracked(font, BLPoint{10, 10}, "ENGINES", ttk::Theme::palette().muted, 1.2);
     }
 
@@ -237,7 +237,7 @@ void Painter_paragraph(benchmark::State &state) {
 
     const BLFont &font = sheet.painter().font(ttk::Typeface::regular, ttk::Theme::fontBody);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(
                 sheet.painter().paragraph(font, BLRect{10, 10, 420, 600}, prose(), ttk::Theme::palette().text));
     }
@@ -252,7 +252,7 @@ void Painter_paragraph_strip(benchmark::State &state) {
 
     const BLFont &font = sheet.painter().font(ttk::Typeface::regular, ttk::Theme::fontBody);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(
                 sheet.painter().paragraph(font, BLRect{10, 10, 420, 600}, prose(), ttk::Theme::palette().text));
     }
@@ -263,11 +263,11 @@ void Painter_paragraph_strip(benchmark::State &state) {
 BENCHMARK(Painter_paragraph_strip);
 
 void Painter_wrap_height(benchmark::State &state) {
-    Sheet sheet;
+    const Sheet sheet;
 
     const BLFont &font = sheet.painter().font(ttk::Typeface::regular, ttk::Theme::fontBody);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(sheet.painter().wrap_height(font, prose(), 420.0));
     }
 }
@@ -281,7 +281,7 @@ void Painter_fold_kept(benchmark::State &state) {
     ttk::Typeface &type = sheet.canvas().type();
     const BLFont &font = sheet.painter().font(ttk::Typeface::regular, ttk::Theme::fontBody);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(ttk::fold_spans(type, font, prose(), 420.0).size());
     }
 }
@@ -297,7 +297,7 @@ void Painter_fold_spans(benchmark::State &state) {
 
     double room = 300.0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         room = room >= 520.0 ? 300.0 : room + 0.25;
 
         benchmark::DoNotOptimize(ttk::fold_spans(type, font, prose(), room).size());
@@ -307,9 +307,9 @@ void Painter_fold_spans(benchmark::State &state) {
 BENCHMARK(Painter_fold_spans);
 
 void Painter_push_pop(benchmark::State &state) {
-    Sheet sheet;
+    const Sheet sheet;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet.painter().push(BLRect{10, 10, 400, 400});
         sheet.painter().pop();
     }
@@ -323,7 +323,7 @@ void Painter_panel(benchmark::State &state) {
 
     const BLFont &font = sheet.painter().font(ttk::Typeface::semibold, ttk::Theme::fontMedium);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         sheet.painter().round(BLRect{10, 10, 560, 180}, ttk::Theme::radius, ttk::Theme::palette().surface);
         sheet.painter().outline(BLRect{10, 10, 560, 180}, ttk::Theme::radius, 1.0, ttk::Theme::palette().border);
         sheet.painter().label(

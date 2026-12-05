@@ -70,12 +70,12 @@ std::string json(const int groups, const int items) {
     std::string out = "{\n  \"active\": \"group-0\",\n  \"groups\": [\n";
 
     for (int group = 0; group < groups; ++group) {
-        out += "    {\"id\": \"group-" + std::to_string(group) + "\", \"name\": \""
+        out += R"(    {"id": "group-)" + std::to_string(group) + R"(", "name": ")"
                + words(3, static_cast<unsigned>(group) + 1U) + "\", \"items\": [\n";
 
         for (int item = 0; item < items; ++item) {
-            out += "      {\"file\": \"/items/" + words(1, static_cast<unsigned>(item) + 7U) + std::to_string(item)
-                   + ".dat\", \"index\": " + std::to_string(item)
+            out += R"(      {"file": "/items/)" + words(1, static_cast<unsigned>(item) + 7U) + std::to_string(item)
+                   + R"(.dat", "index": )" + std::to_string(item)
                    + ", \"enabled\": " + (item % 3 == 0 ? "false" : "true") + "}" + (item + 1 < items ? ",\n" : "\n");
         }
 

@@ -85,7 +85,8 @@ TEST(Spinner, PhaseGoesRoundOncePerPeriodInSteps) {
 }
 
 TEST(Spinner, StepAfterIsWhereThePhaseNextChanges) {
-    for (double now = 0.0; now < 3.0; now += 0.0137) {
+    for (int step = 0; step * 0.0137 < 3.0; ++step) {
+        const double now = step * 0.0137;
         const double next = ttk::Spinner::step_after(now);
 
         EXPECT_GT(next, now);

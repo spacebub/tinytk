@@ -49,7 +49,7 @@ struct Reader {
 void RichText_open(benchmark::State &state) {
     Reader reader(static_cast<int>(state.range(0)));
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         reader.view->set_rich(document(static_cast<int>(state.range(0))));
         reader.canvas.ui().relayout();
         benchmark::DoNotOptimize(reader.canvas.frame());
@@ -60,11 +60,11 @@ BENCHMARK(RichText_open)->Arg(4)->Arg(64)->Unit(benchmark::kMicrosecond);
 
 // Layout alone, at a new width each time, as a window resize asks for.
 void RichText_fold(benchmark::State &state) {
-    Reader reader(static_cast<int>(state.range(0)));
+    const Reader reader(static_cast<int>(state.range(0)));
     ttk::Typeface &type = reader.canvas.type();
     double width = 700.0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         width = width == 700.0 ? 701.0 : 700.0;
         benchmark::DoNotOptimize(reader.view->natural_height(type, width));
     }
@@ -78,7 +78,7 @@ BENCHMARK(RichText_fold)->Arg(4)->Arg(64)->Unit(benchmark::kMicrosecond);
 void RichText_frame(benchmark::State &state) {
     Reader reader(64);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         reader.scroll->invalidate();
         benchmark::DoNotOptimize(reader.canvas.frame());
     }
@@ -91,7 +91,7 @@ void RichText_scroll(benchmark::State &state) {
     Reader reader(64);
     double offset = 0.0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         offset = offset + reader.scroll->box().h >= reader.scroll->reach() ? 0.0 : offset + 48.0;
         reader.scroll->scroll_to(offset);
         benchmark::DoNotOptimize(reader.canvas.frame());
@@ -106,7 +106,7 @@ void RichText_select(benchmark::State &state) {
     const BLRect box = reader.scroll->box();
     ttk::Root &root = reader.canvas.ui();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         root.motion(box.x + 20.0, box.y + 20.0);
         root.press(ttk::Pointer{.x = box.x + 20.0, .y = box.y + 20.0});
         root.motion(box.x + 500.0, box.y + box.h - 20.0);
@@ -120,11 +120,11 @@ BENCHMARK(RichText_select)->Unit(benchmark::kMicrosecond);
 
 // A press lands on a word of the first paragraph, at one of two places so the caret moves each time.
 void RichText_press(benchmark::State &state) {
-    Reader reader(64);
+    const Reader reader(64);
     const BLRect box = reader.scroll->box();
     double x = box.x + 150.0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         x = x == box.x + 150.0 ? box.x + 450.0 : box.x + 150.0;
         benchmark::DoNotOptimize(reader.view->press(ttk::Pointer{.x = x, .y = box.y + 60.0}));
     }

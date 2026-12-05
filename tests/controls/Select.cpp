@@ -176,7 +176,7 @@ TEST_F(SelectTest, AListOpenedInTheTailOfAWheelGlideStaysOpen) {
 
     canvas.root().wheel(-1.0, field.x + 10.0, field.y + 10.0);
 
-    for (double spent = 0.0; spent < 0.24; spent += STEP) {
+    for (int frame = 0; frame * STEP < 0.24; ++frame) {
         canvas.frame_at(canvas.root().now() + STEP);
     }
 
@@ -671,7 +671,7 @@ TEST_F(SelectTest, PartialRepaintsMatchAFullOne) {
 }
 
 TEST_F(SelectTest, ThePickedPlaceholderRowIsDrawnAsAPickedOption) {
-    std::vector<std::string> named{"(Default)", "Other"};
+    const std::vector<std::string> named{"(Default)", "Other"};
 
     make();
     select->set_options(named);
@@ -1182,10 +1182,10 @@ TEST_F(ManualSelectTest, ManualKeepsTheInputAndOutlinesTheFieldInTheWarning) {
     EXPECT_TRUE(typer()->visible());
     EXPECT_EQ(typer()->text(), "x");
 
-    const std::uint32_t typed = edge();
+    const std::uint32_t outlined = edge();
 
-    EXPECT_NE(typed, plain);
-    EXPECT_TRUE(controls::leans(typed, palette.warning, palette.border));
+    EXPECT_NE(outlined, plain);
+    EXPECT_TRUE(controls::leans(outlined, palette.warning, palette.border));
 }
 
 TEST_F(ManualSelectTest, ARequiredFieldIsOutlinedInTheWarningOnlyWhileEmpty) {

@@ -585,6 +585,8 @@ TEST_F(Closed, ADropOnAClosedHeaderOpensNoCell) {
     std::vector<Slid> cards(7);
     std::vector<Slid *> held;
 
+    held.reserve(cards.size());
+
     for (Slid &card : cards) {
         held.push_back(&card);
     }

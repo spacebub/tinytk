@@ -31,7 +31,7 @@ void Typeface_width_cached(benchmark::State &state) {
 
     benchmark::DoNotOptimize(type.width(font, run));
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(type.width(font, run));
     }
 }
@@ -45,7 +45,7 @@ void Typeface_width_many_runs(benchmark::State &state) {
     const std::vector<std::string> &runs = labels();
     size_t at = 0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(type.width(font, runs[at++ % runs.size()]));
     }
 }
@@ -57,7 +57,7 @@ void Typeface_elide(benchmark::State &state) {
     const BLFont &font = type.at(ttk::Typeface::regular, ttk::Theme::fontBody);
     const std::string run = "/games/doom/addons/Eviternity II RC1.wad";
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(&type.elide(font, run, 180.0F));
     }
 }
@@ -67,7 +67,7 @@ BENCHMARK(Typeface_elide);
 void Typeface_at(benchmark::State &state) {
     ttk::Typeface &type = bench::fonts();
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(&type.at(ttk::Typeface::semibold, ttk::Theme::fontLarge));
     }
 }
@@ -78,7 +78,7 @@ void Typeface_line_height(benchmark::State &state) {
     ttk::Typeface &type = bench::fonts();
     const BLFont &font = type.at(ttk::Typeface::regular, ttk::Theme::fontBody);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(type.line_height(font));
     }
 }
@@ -95,7 +95,7 @@ void Typeface_draw_cached(benchmark::State &state) {
 
     type.draw(canvas.context(), font, BLPoint{8.0, 8.0}, run, ttk::Theme::palette().text);
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         type.draw(canvas.context(), font, BLPoint{8.0, 8.0}, run, ttk::Theme::palette().text);
     }
 
@@ -112,7 +112,7 @@ void Typeface_draw_many_runs(benchmark::State &state) {
     const std::vector<std::string> &runs = labels();
     size_t at = 0;
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         type.draw(canvas.context(), font, BLPoint{8.0, 8.0}, runs[at++ % runs.size()], ttk::Theme::palette().text);
     }
 
@@ -128,7 +128,7 @@ void Typeface_draw_tracked(benchmark::State &state) {
     const BLFont &font = type.at(ttk::Typeface::semibold, ttk::Theme::fontTiny);
     const std::string run = "LIBRARY";
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         type.draw_tracked(canvas.context(), font, BLPoint{8.0, 8.0}, run, ttk::Theme::palette().muted, 1.2F);
     }
 
@@ -142,7 +142,7 @@ void Typeface_width_tracked(benchmark::State &state) {
     const BLFont &font = type.at(ttk::Typeface::semibold, ttk::Theme::fontTiny);
     const std::string run = "LIBRARY";
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         benchmark::DoNotOptimize(type.width_tracked(font, run, 1.2F));
     }
 }
@@ -162,7 +162,7 @@ void Typeface_page_of_labels(benchmark::State &state) {
         type.draw(canvas.context(), font, BLPoint{8.0, 8.0}, runs[static_cast<size_t>(at)], ttk::Theme::palette().text);
     }
 
-    for ([[maybe_unused]] auto step : state) {
+    for ([[maybe_unused]] const auto step : state) {
         for (int at = 0; at < count; ++at) {
             type.draw(canvas.context(),
                       font,

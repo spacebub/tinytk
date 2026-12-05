@@ -441,7 +441,7 @@ TEST(TextJoin, MultiByteSeparator) {
 }
 
 TEST(TextJoin, RoundTripsWithSplit) {
-    for (const std::string &line : {"a,b,c", "a,,b", ",", ",a,", "x"}) {
+    for (const char *line : {"a,b,c", "a,,b", ",", ",a,", "x"}) {
         EXPECT_EQ(ttk::Text::join(ttk::Text::split(line, ','), ","), line) << line;
     }
 }
