@@ -7,6 +7,7 @@
  *	spacebub <spacebubs@proton.me>
  */
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <utility>
 
@@ -346,6 +347,7 @@ void Select::set_options(const std::vector<std::string> &options) {
 
     reshow();
     invalidate();
+    refit();
 }
 
 void Select::set_options(std::vector<std::string> &&options) {
@@ -357,6 +359,7 @@ void Select::set_options(std::vector<std::string> &&options) {
 
     reshow();
     invalidate();
+    refit();
 }
 
 void Select::set_badges(const std::vector<std::string> &badges) {
@@ -367,6 +370,7 @@ void Select::set_badges(const std::vector<std::string> &badges) {
     _badges = badges;
 
     invalidate();
+    refit();
 }
 
 void Select::set_badges(std::vector<std::string> &&badges) {
@@ -377,6 +381,7 @@ void Select::set_badges(std::vector<std::string> &&badges) {
     _badges = std::move(badges);
 
     invalidate();
+    refit();
 }
 
 void Select::set_disabled(std::vector<bool> disabled) {
@@ -402,6 +407,7 @@ void Select::set_current(const int index) {
 
     reshow();
     invalidate();
+    refit();
 }
 
 Select *Select::placeholder(const std::string_view text) {
@@ -410,6 +416,14 @@ Select *Select::placeholder(const std::string_view text) {
     if (_input != nullptr) {
         _input->placeholder(text);
     }
+
+    return this;
+}
+
+Select *Select::compact(const double most) {
+    _most = most;
+    minWidth = 0.0;
+    children().back()->fixedHeight = Theme::controlSmall;
 
     return this;
 }
@@ -447,6 +461,14 @@ Select *Select::manual(std::string row, std::string tag) {
     return this;
 }
 
+void Select::set_required(const bool value) {
+    if (_required != value) {
+        _required = value;
+
+        invalidate();
+    }
+}
+
 void Select::set_manual(const bool value) {
     if (_manual == value) {
         return;
@@ -456,6 +478,7 @@ void Select::set_manual(const bool value) {
 
     reshow();
     invalidate();
+    refit();
 }
 
 void Select::set_text(const std::string_view text) {
@@ -466,6 +489,7 @@ void Select::set_text(const std::string_view text) {
     _text = text;
 
     reshow();
+    refit();
 }
 
 std::string_view Select::shown() const {
@@ -481,8 +505,62 @@ void Select::reshow() {
     }
 }
 
+std::string_view Select::field_badge() const {
+    if (_manual) {
+        return _tag;
+    }
+
+    return _current >= 0 && std::cmp_less(_current, _badges.size())
+                   ? std::string_view(_badges[static_cast<size_t>(_current)])
+                   : std::string_view();
+}
+
+double Select::fit(Typeface &type) const {
+    const std::string_view text = shown();
+    const std::string_view tag = field_badge();
+    double wide = 12.0 + type.width(type.at(400, Theme::fontBody), text.empty() ? _placeholder : text) + CHEVRON;
+
+    if (!tag.empty()) {
+        wide += type.width(type.at(600, Theme::fontTiny), tag) + 8.0;
+    }
+
+    return std::min(_most, std::ceil(wide));
+}
+
+double Select::list_width(Typeface &type) const {
+    const BLFont &font = type.at(600, Theme::fontBody);
+    const BLFont &small = type.at(600, Theme::fontTiny);
+    double widest = _clearable ? type.width(font, _placeholder) : 0.0;
+
+    for (size_t at = 0; at < _options.size(); ++at) {
+        double row = type.width(font, _options[at]);
+
+        if (at < _badges.size() && !_badges[at].empty()) {
+            row += type.width(small, _badges[at]) + 10.0;
+        }
+
+        widest = std::max(widest, row);
+    }
+
+    // The pad of the list, the pad of a row, and the scroll lane once the list scrolls.
+    const bool scrolls = _options.size() + _headings.size() + (_clearable ? 1 : 0) > static_cast<size_t>(SHOWN);
+
+    return std::min(_most, std::ceil(widest + 10.0 + 20.0 + (scrolls ? Theme::lane : 0.0)));
+}
+
+void Select::refit() {
+    // A resize dismisses the open list, so an arrow key through it waits for the close to refit.
+    if (_most > 0.0 && !open() && root() != nullptr && fit(root()->type()) != _box.w) {
+        root()->relayout();
+    }
+}
+
 double Select::natural_width(Typeface &type) {
-    return fixedWidth >= 0.0 ? fixedWidth : std::max(200.0, Box::natural_width(type));
+    if (fixedWidth >= 0.0) {
+        return fixedWidth;
+    }
+
+    return _most > 0.0 ? fit(type) : std::max(200.0, Box::natural_width(type));
 }
 
 void Select::arrange(Typeface &type) {
@@ -492,7 +570,7 @@ void Select::arrange(Typeface &type) {
     Box::arrange(type);
 
     _frame = children().back()->box();
-    _frame.h = Theme::control;
+    _frame.h = children().back()->fixedHeight;
 }
 
 void Select::show() {
@@ -527,8 +605,10 @@ void Select::show() {
 
     _list = root()->layer(Root::POPUPS)->add(std::move(made));
 
-    _list->place(BLRect{_frame.x, below ? _frame.y + _frame.h + 4.0 : _frame.y - tall - 4.0, _frame.w, tall},
-                 root()->type());
+    const double wide = _most > 0.0 ? std::max(_frame.w, list_width(root()->type())) : _frame.w;
+    const double left = std::clamp(_frame.x, 0.0, std::max(0.0, root()->width() - wide));
+
+    _list->place(BLRect{left, below ? _frame.y + _frame.h + 4.0 : _frame.y - tall - 4.0, wide, tall}, root()->type());
 
     raw->settle();
 
@@ -559,6 +639,7 @@ void Select::close() {
 
     wake();
     invalidate();
+    refit();
 }
 
 Widget *Select::at(const double x, const double y) {
@@ -660,6 +741,8 @@ void Select::paint(const Painter &painter) {
     const double lit = _lit.value();
     const double dim = enabled() ? 1.0 : 0.45;
 
+    const bool missing = _required && shown().empty();
+
     painter.round(_frame, Theme::radiusSmall, Theme::alpha(pressed() ? palette.sunken : palette.field, dim));
 
     if (lit > 0.0 && !pressed()) {
@@ -670,14 +753,11 @@ void Select::paint(const Painter &painter) {
                     Theme::radiusSmall,
                     1.0,
                     Theme::alpha(open() || (_input != nullptr && _input->focused()) ? palette.accent
-                                 : _manual ? palette.warning
-                                           : Theme::mix(palette.border, palette.borderStrong, lit),
+                                 : _manual || missing ? palette.warning
+                                                      : Theme::mix(palette.border, palette.borderStrong, lit),
                                  dim));
 
-    const std::string_view badge = _manual ? std::string_view(_tag)
-                                   : _current >= 0 && std::cmp_less(_current, _badges.size())
-                                           ? std::string_view(_badges[static_cast<size_t>(_current)])
-                                           : std::string_view();
+    const std::string_view badge = field_badge();
 
     double room = _frame.w - 12.0 - CHEVRON;
 
@@ -697,12 +777,14 @@ void Select::paint(const Painter &painter) {
     if (_input == nullptr || !_input->visible()) {
         const std::string_view text = shown();
 
-        painter.label(
-                painter.font(400, Theme::fontBody),
-                BLRect{_frame.x + 12.0, _frame.y, room, _frame.h},
-                Align::Start,
-                text.empty() ? std::string_view(_placeholder) : text,
-                Theme::alpha(text.empty() || disabled_at(_disabled, _current) ? palette.faint : palette.text, dim));
+        painter.label(painter.font(400, Theme::fontBody),
+                      BLRect{_frame.x + 12.0, _frame.y, room, _frame.h},
+                      Align::Start,
+                      text.empty() ? std::string_view(_placeholder) : text,
+                      Theme::alpha(missing                                            ? palette.warning
+                                   : text.empty() || disabled_at(_disabled, _current) ? palette.faint
+                                                                                      : palette.text,
+                                   dim));
     }
 
     constexpr float weight = 1.0F;

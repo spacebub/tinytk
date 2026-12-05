@@ -1188,6 +1188,20 @@ TEST_F(ManualSelectTest, ManualKeepsTheInputAndOutlinesTheFieldInTheWarning) {
     EXPECT_TRUE(controls::leans(typed, palette.warning, palette.border));
 }
 
+TEST_F(ManualSelectTest, ARequiredFieldIsOutlinedInTheWarningOnlyWhileEmpty) {
+    make();
+
+    const std::uint32_t plain = edge();
+
+    select->set_required(true);
+
+    EXPECT_TRUE(controls::leans(edge(), ttk::Theme::palette().warning, ttk::Theme::palette().border));
+
+    select->set_current(0);
+
+    EXPECT_EQ(edge(), plain);
+}
+
 TEST_F(ManualSelectTest, DownDoesNotReachTheFootRow) {
     make_manual();
     select->set_current(2);
@@ -1195,5 +1209,62 @@ TEST_F(ManualSelectTest, DownDoesNotReachTheFootRow) {
 
     EXPECT_FALSE(canvas.root().key(key(Code::Down)));
     EXPECT_TRUE(picked.empty());
+}
+
+TEST_F(SelectTest, ACompactSelectIsSmallAndFitsWhatItShows) {
+    make(3, "")->compact(400.0)->placeholder("Map");
+
+    ttk::Typeface &type = tests::fonts();
+    const double empty = select->wanted_width(type);
+
+    select->set_current(0);
+
+    EXPECT_GT(select->wanted_width(type), empty);
+    EXPECT_LT(select->wanted_width(type), 200.0);
+    EXPECT_DOUBLE_EQ(select->wanted_height(type, 200.0), ttk::Theme::controlSmall);
+}
+
+TEST_F(SelectTest, ACompactSelectStopsGrowingAtItsMost) {
+    make(0, "")->compact(150.0);
+    select->set_options({"An option far too long to fit in a hundred and fifty pixels"});
+    select->set_current(0);
+
+    EXPECT_DOUBLE_EQ(select->wanted_width(tests::fonts()), 150.0);
+}
+
+TEST_F(SelectTest, TheListOfACompactSelectFitsItsWidestRow) {
+    make(0, "", BLRect{300, 10, 80, 40})->compact(400.0);
+    select->set_options({"A", "A much longer option than the field"});
+    canvas.frame();
+    click_frame();
+
+    ASSERT_NE(list(), nullptr);
+    EXPECT_GT(list()->box().w, 200.0);
+    EXPECT_LE(list()->box().w, 400.0);
+    EXPECT_LE(list()->box().x + list()->box().w, 400.0) << "kept inside the window";
+}
+
+TEST_F(SelectTest, ACompactSelectRefitsWhenItsValueChangesButNotWhileOpen) {
+    on_a_long_page();
+    select->compact(400.0);
+    select->set_options({"A", "A much longer option"});
+    select->set_current(0);
+    canvas.frame();
+
+    const double was = select->box().w;
+
+    // What an owner does when an arrow key steps the open list.
+    click_frame();
+    select->set_current(1);
+    canvas.frame();
+
+    EXPECT_NE(list(), nullptr) << "a new value keeps the list open";
+    EXPECT_DOUBLE_EQ(select->box().w, was);
+
+    click_frame();
+    canvas.frame();
+
+    ASSERT_EQ(list(), nullptr);
+    EXPECT_GT(select->box().w, was) << "the field refits once the list closes";
 }
 }

@@ -129,6 +129,18 @@ public:
     //! Tests whether the value shown is typed, as set by \ref set_manual().
     [[nodiscard]] bool manual() const { return _manual; }
 
+    //! Tells the select whether it must have a value. A required field that shows nothing has its outline in
+    //! the warning colour, and its placeholder too unless the select is editable.
+    void set_required(bool value);
+
+    //! Makes the field \ref Theme::controlSmall tall and as wide as what it shows, up to `most` pixels, and
+    //! returns this.
+    //!
+    //! A change to what the field shows lays the window out again. The open list is as wide as its widest row,
+    //! up to `most`, and never narrower than the field. Meant for a plain select with no caption, not an
+    //! editable or manual one. Call it once per select.
+    Select *compact(double most);
+
     //! Tests whether the option list is open.
     [[nodiscard]] bool open() const { return _list != nullptr; }
 
@@ -138,7 +150,8 @@ public:
     //! Lays out the caption and the field, and records the field's box for painting and hit testing.
     void arrange(Typeface &type) override;
 
-    //! Returns \ref Widget::fixedWidth when it is set, otherwise the column's width raised to 200 pixels.
+    //! Returns \ref Widget::fixedWidth when it is set, the width of what the field shows for a \ref compact()
+    //! select, otherwise the column's width raised to 200 pixels.
     double natural_width(Typeface &type) override;
 
     //! Paints the field with the current option or the placeholder, its badge and a chevron that turns while
@@ -178,6 +191,16 @@ private:
 
     [[nodiscard]] std::string_view shown() const;
 
+    // The badge drawn in the field: the tag of a typed value, otherwise the badge of the current option.
+    [[nodiscard]] std::string_view field_badge() const;
+
+    // How wide a compact select wants to be, and how wide its open list.
+    [[nodiscard]] double fit(Typeface &type) const;
+    [[nodiscard]] double list_width(Typeface &type) const;
+
+    // Lays the window out again when a compact select no longer fits what it shows.
+    void refit();
+
     // Puts the shown text in the input, and hides the input of a manual select with manual off, unless the
     // user is typing in it.
     void reshow();
@@ -198,8 +221,11 @@ private:
     std::string _tag;
 
     int _current = -1;
+    // The widest a compact select grows, zero for one that is not compact.
+    double _most = 0.0;
     bool _clearable = false;
     bool _manual = false;
+    bool _required = false;
 
     std::function<void(int)> _selected;
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Select::compact` makes a select 32 pixels high and as wide as the value it shows, up to a given width.
+  Its open list is as wide as its widest option
+- `Select::set_required` marks a select as one that must have a value. While it shows nothing, its outline
+  and placeholder turn the warning colour
+
 ## 1.19.0 - 2026-11-29
 
 ### Added
