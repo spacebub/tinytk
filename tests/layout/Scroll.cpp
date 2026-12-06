@@ -1254,4 +1254,43 @@ TEST(Scroll, RefitAfterAScrollMatchesAFullRepaint) {
     EXPECT_EQ(mounted.scroll->reach(), 2000.0);
     EXPECT_TRUE(canvas.matches_full());
 }
+
+TEST(Scroll, AReflowRepaintsTheBarForContentThatGrewOutOfView) {
+    tests::Canvas canvas;
+    auto *scroll = canvas.root().content()->append(std::make_unique<ttk::Scroll>());
+    auto *column = static_cast<ttk::Box *>(scroll->hold(ttk::Box::column()));
+
+    column->append(std::make_unique<Stripes>(400.0));
+
+    auto *below = column->append(std::make_unique<Stripes>(100.0));
+
+    canvas.frame();
+
+    below->tall = 600.0;
+    canvas.root().reflow();
+
+    EXPECT_LT(canvas.frame(), static_cast<std::size_t>(canvas.width() * canvas.height()));
+    EXPECT_TRUE(canvas.matches_full());
+}
+
+TEST(Scroll, AReflowRepaintsTheStripAViewGainsOrLoses) {
+    tests::Canvas canvas;
+    auto *column = canvas.root().content()->append(ttk::Box::column());
+    auto *scroll = column->append(std::make_unique<ttk::Scroll>());
+
+    scroll->stretch = 1.0;
+    scroll->hold(std::make_unique<Stripes>(1000.0));
+
+    auto *bar = column->append(std::make_unique<Stripes>(40.0));
+
+    canvas.frame();
+
+    for (const double tall : {80.0, 20.0}) {
+        bar->tall = tall;
+        canvas.root().reflow();
+
+        EXPECT_LT(canvas.frame(), static_cast<std::size_t>(canvas.width() * canvas.height()));
+        EXPECT_TRUE(canvas.matches_full()) << tall;
+    }
+}
 }

@@ -432,4 +432,22 @@ TEST_F(Composed, AShiftAtAFractionalScaleIsRepainted) {
 
     EXPECT_TRUE(scaled.matches_full());
 }
+
+TEST_F(Composed, AScaledClipCutByTheDamageMatchesAFullRepaint) {
+    tests::Probe *holder = probe({0, 0, WIDTH, HEIGHT}, 0);
+
+    holder->clipping = true;
+    holder->clipRegion = BLRect{0, 0, WIDTH, 41};
+    tests::mount(holder, {0, 0, WIDTH, HEIGHT}, tests::fonts())->tone = BLRgba32(RED);
+
+    Scaled scaled(canvas, 1.5);
+
+    scaled.frame();
+
+    // The clip ends at 61.5 window pixels and the damage starts at row 61, so only a sliver of the clip is damaged.
+    canvas.root().damage({0, 41, WIDTH, 10});
+    scaled.frame();
+
+    EXPECT_TRUE(scaled.matches_full());
+}
 }

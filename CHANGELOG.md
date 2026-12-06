@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Root::reflow` lays out the tree and repaints only what moved, for a change that only moves or resizes
+  widgets, such as a slide that asks for a layout every frame. A widget repaints its move through the
+  protected `Widget::repaint_moved`, which one that knows a smaller area changed can override
+
+### Changed
+
+- `CollapsiblePanel` and `DisclosureHeading` slide with `Root::reflow`, so a slide repaints the panel and
+  what moves below it rather than the whole window
+
+### Fixed
+
+- At a fractional display scale, a clipped widget repainted in part no longer loses a row of pixels at the
+  edge of its clip
+
 ## 1.22.0 - 2026-12-06
 
 ### Added

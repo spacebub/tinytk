@@ -99,6 +99,11 @@ public:
     //! positioned by \ref align() and \ref cross().
     void arrange(Typeface &type) override;
 
+protected:
+    //! Repaints nothing for a plain `Box`, which paints only its children, and as \ref Widget::repaint_moved()
+    //! does for a subclass.
+    void repaint_moved(const BLRect &was) const override;
+
 private:
     struct Slot {
         Widget *who = nullptr;

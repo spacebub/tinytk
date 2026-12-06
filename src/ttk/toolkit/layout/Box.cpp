@@ -7,6 +7,7 @@
  *	spacebub <spacebubs@proton.me>
  */
 #include <algorithm>
+#include <typeinfo>
 #include <vector>
 
 #include "ttk/toolkit/layout/Box.h"
@@ -263,6 +264,12 @@ void Box::arrange(Typeface &type) {
         }
 
         at += slot.main + _spacing;
+    }
+}
+
+void Box::repaint_moved(const BLRect &was) const {
+    if (typeid(*this) != typeid(Box)) {
+        Widget::repaint_moved(was);
     }
 }
 }

@@ -580,11 +580,15 @@ void Painter::push(const BLRect &box) const {
     // a sprite through it lands skewed against.
     _context->save();
 
+    // Scaled, the box alone goes to window pixels, as a whole repaint places it, and the context clip narrows it to
+    // the damage. A sliver of the box cut by the damage first would snap by the rule for thin sides instead.
     if (const Pixels::Window pixels{*_context}) {
-        _context->clip_to_rect(pixels.box(BLRect{static_cast<double>(_clip.x),
-                                                 static_cast<double>(_clip.y),
-                                                 static_cast<double>(_clip.w),
-                                                 static_cast<double>(_clip.h)}));
+        const double x = std::floor(box.x);
+        const double y = std::floor(box.y);
+
+        _context->clip_to_rect(
+                _clip.w > 0 ? pixels.box(BLRect{x, y, std::ceil(box.x + box.w) - x, std::ceil(box.y + box.h) - y})
+                            : BLRect{});
     } else {
         _context->clip_to_rect(_clip);
     }

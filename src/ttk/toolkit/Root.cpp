@@ -102,10 +102,11 @@ bool Root::settle() {
         _relayout = true;
     }
 
-    const bool due = std::exchange(_relayout, false);
+    const bool whole = std::exchange(_relayout, false);
+    const bool due = std::exchange(_reflow, false) || whole;
 
     if (due) {
-        lay_out();
+        lay_out(whole);
     }
 
     if (_owner != nullptr && moved(_owner->box(), _anchor)) {
@@ -115,19 +116,25 @@ bool Root::settle() {
     return due;
 }
 
-void Root::lay_out() {
-    const BLRect whole{0.0, 0.0, _width, _height};
+void Root::lay_out(const bool repaint) {
+    const BLRect window{0.0, 0.0, _width, _height};
+
+    _reflowing = !repaint;
 
     _page.attach(this);
-    _page.place(whole, _type);
+    _page.place(window, _type);
 
     for (Page &over : _layers) {
         over.attach(this);
-        over.place(whole, _type);
+        over.place(window, _type);
     }
 
+    _reflowing = false;
+
     // A relayout moves anything, so nothing short of the window is safe to keep.
-    damage_all();
+    if (repaint) {
+        damage_all();
+    }
 
     // What was under the pointer has moved, and nothing else asks again: a widget
     // left hovered keeps its lit look under a pointer that is elsewhere.

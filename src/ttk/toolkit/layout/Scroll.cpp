@@ -8,6 +8,7 @@
  */
 #include <algorithm>
 #include <cmath>
+#include <typeinfo>
 
 #include "ttk/draw/Pixels.h"
 #include "ttk/draw/Theme.h"
@@ -170,6 +171,26 @@ void Scroll::arrange(Typeface &type) {
     _offset = std::clamp(_offset, 0.0, floor_to_pixels(std::max(0.0, _reach - _box.h)));
 
     _content->place(BLRect{_box.x, _box.y - _offset, room, std::max(_reach, _box.h)}, type);
+
+    // A reflow repaints what moved, and the thumb follows the content and the view without moving with either.
+    if (const BLRect bar = scrollable() ? thumb() : BLRect{}; !(bar == _bar)) {
+        invalidate(_bar);
+        invalidate(bar);
+
+        _bar = bar;
+    }
+}
+
+void Scroll::repaint_moved(const BLRect &was) const {
+    if (typeid(*this) != typeid(Scroll) || was.x != _box.x || was.y != _box.y || was.w != _box.w) {
+        Widget::repaint_moved(was);
+
+        return;
+    }
+
+    const double top = _box.y + std::min(was.h, _box.h);
+
+    invalidate(BLRect{_box.x, top, _box.w, _box.y + std::max(was.h, _box.h) - top});
 }
 
 bool Scroll::clips(BLRect &region) const {
@@ -181,13 +202,13 @@ bool Scroll::clips(BLRect &region) const {
 void Scroll::paint(const Painter &painter) {
     Widget::paint(painter);
 
+    _bar = scrollable() ? thumb() : BLRect{};
+
     if (!scrollable()) {
         return;
     }
 
-    const BLRect bar = thumb();
-
-    painter.round(bar, bar.w / 2.0, Theme::alpha(Theme::palette().borderStrong, _dragging ? 0.9 : 0.45));
+    painter.round(_bar, _bar.w / 2.0, Theme::alpha(Theme::palette().borderStrong, _dragging ? 0.9 : 0.45));
 }
 
 bool Scroll::wheel(const double steps, const Pointer & /*at*/) {

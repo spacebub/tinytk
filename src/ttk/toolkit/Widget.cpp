@@ -8,6 +8,7 @@
  */
 #include <algorithm>
 #include <ranges>
+#include <typeinfo>
 
 #include "ttk/draw/Theme.h"
 #include "ttk/toolkit/Root.h"
@@ -28,6 +29,17 @@ bool narrow(BLRect &region, const BLRect &clip) {
     }
 
     region = BLRect{left, top, right - left, bottom - top};
+
+    return true;
+}
+
+// Whether the widget and every widget above it are visible, so that its pixels can be on screen.
+bool shown(const Widget *widget) {
+    for (; widget != nullptr; widget = widget->parent()) {
+        if (!widget->visible()) {
+            return false;
+        }
+    }
 
     return true;
 }
@@ -98,10 +110,27 @@ void Widget::attach(Root *root) {
 }
 
 void Widget::place(const BLRect &box, Typeface &type) {
+    const bool moving = _root != nullptr && _root->reflowing()
+                        && (box.x != _box.x || box.y != _box.y || box.w != _box.w || box.h != _box.h) && shown(this);
+    const BLRect was = moving ? drawn() : BLRect{};
+
     _box = box;
 
     moved();
     arrange(type);
+
+    if (moving) {
+        repaint_moved(was);
+    }
+}
+
+void Widget::repaint_moved(const BLRect &was) const {
+    if (typeid(*this) == typeid(Widget)) {
+        return;
+    }
+
+    invalidate(was);
+    invalidate();
 }
 
 double Widget::natural_width(Typeface &type) {

@@ -6,6 +6,7 @@
  * Authors:
  *	spacebub <spacebubs@proton.me>
  */
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -21,6 +22,7 @@
 #include "ttk/draw/Theme.h"
 #include "ttk/toolkit/Event.h"
 #include "ttk/toolkit/Root.h"
+#include "ttk/toolkit/layout/Box.h"
 
 namespace {
 constexpr int WIDTH = 200;
@@ -1130,5 +1132,117 @@ TEST_F(Rooted, ActivityChangeWithNothingFocusedWakesNothing) {
     root.set_active(false);
 
     EXPECT_FALSE(root.busy());
+}
+
+// A plain column of probes 20 tall, each its own height.
+class Reflowed : public Rooted {
+protected:
+    ttk::Box *column = nullptr;
+    std::vector<tests::Probe *> probes;
+
+    void SetUp() override {
+        Rooted::SetUp();
+
+        column = root.content()->append(ttk::Box::column());
+
+        for (const char *name : {"top", "middle", "bottom"}) {
+            probes.push_back(column->append(std::make_unique<tests::Probe>(name)));
+            probes.back()->fixedHeight = 20.0;
+        }
+
+        root.relayout();
+        clean();
+    }
+
+    // The span from the top of the highest region taken to the bottom of the lowest.
+    std::pair<double, double> taken() {
+        double top = HEIGHT;
+        double bottom = 0.0;
+
+        for (const BLRect &region : root.take()) {
+            top = std::min(top, region.y);
+            bottom = std::max(bottom, region.y + region.h);
+        }
+
+        return {top, bottom};
+    }
+};
+
+TEST_F(Reflowed, AReflowRepaintsOnlyWhatMoved) {
+    probes[1]->fixedHeight = 40.0;
+    root.reflow();
+
+    EXPECT_TRUE(root.settle());
+    EXPECT_FALSE(root.whole());
+
+    // The middle grew from 20 to 60 and the bottom moved from 40 to 60, so nothing above 20 or below 80 changed.
+    const auto [top, bottom] = taken();
+
+    EXPECT_EQ(top, 20.0);
+    EXPECT_EQ(bottom, 80.0);
+}
+
+TEST_F(Reflowed, AReflowWithNothingMovedRepaintsNothing) {
+    root.reflow();
+
+    EXPECT_TRUE(root.settle());
+    EXPECT_TRUE(root.take().empty());
+}
+
+TEST_F(Reflowed, ARelayoutInTheSameFrameRepaintsTheWholeWindow) {
+    probes[1]->fixedHeight = 40.0;
+    root.reflow();
+    root.relayout();
+    root.settle();
+
+    EXPECT_TRUE(root.whole());
+}
+
+TEST_F(Reflowed, APlainBoxThatMovesRepaintsNothingOfItsOwn) {
+    auto *empty = column->append(ttk::Box::column());
+
+    empty->fixedHeight = 20.0;
+    root.relayout();
+    clean();
+
+    probes[2]->fixedHeight = 30.0;
+    root.reflow();
+    root.settle();
+
+    // The bottom probe grew from 40..60 to 40..70 and the empty box under it moved, painting nothing.
+    const auto [top, bottom] = taken();
+
+    EXPECT_EQ(top, 40.0);
+    EXPECT_EQ(bottom, 70.0);
+}
+
+TEST_F(Reflowed, AMovedWidgetRepaintsWhatItDrawsOutsideItsBox) {
+    probes[2]->spread = true;
+    probes[2]->spreadBox = BLRect{0.0, 30.0, WIDTH, 50.0};
+
+    probes[1]->fixedHeight = 30.0;
+    root.reflow();
+    root.settle();
+
+    // The bottom box moved from 40..60 to 50..70, but it draws over 30..80.
+    const auto [top, bottom] = taken();
+
+    EXPECT_EQ(top, 20.0);
+    EXPECT_EQ(bottom, 80.0);
+}
+
+TEST_F(Reflowed, AHiddenWidgetThatMovesRepaintsNothing) {
+    auto *host = column->append(std::make_unique<ttk::Widget>());
+
+    host->fixedHeight = 20.0;
+    host->append(std::make_unique<tests::Probe>("hidden"))->set_visible(false);
+    root.relayout();
+    clean();
+
+    host->fixedHeight = 30.0;
+    root.reflow();
+    root.settle();
+
+    EXPECT_TRUE(root.take().empty());
 }
 }

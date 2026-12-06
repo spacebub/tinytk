@@ -351,6 +351,14 @@ public:
     virtual void reveal(const BLRect & /*wanted*/) {}
 
 protected:
+    //! Repaints what a move from `was`, the area \ref drawn() returned before it, changed on screen. Called by
+    //! \ref place() when the box changed during a layout asked for by \ref Root::reflow().
+    //!
+    //! The default implementation repaints `was` and the area drawn now, except for a plain `Widget`, which
+    //! paints only its children and leaves their moves to them. Override it for a widget that knows a smaller
+    //! area changed. A subclass that paints should keep the default.
+    virtual void repaint_moved(const BLRect &was) const;
+
     //! Whether \ref at() returns this widget for a point inside it. A control that answers the pointer sets
     //! it in its constructor. A plain container leaves it false so the pointer reaches what is under it.
     bool _takesPointer = false;

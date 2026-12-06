@@ -253,10 +253,9 @@ public:
         _slide.advance(now);
         _resize.advance(now);
 
-        // The panel grows, so the page under it moves: that is a relayout, but one
-        // asked for per frame only while it is actually sliding.
+        // The panel grows, so the page under it moves: a reflow, asked for per frame only while it is sliding.
         if (_settling && root() != nullptr) {
-            root()->relayout();
+            root()->reflow();
         }
 
         // Laid out here rather than in the frame, so the scroll lands in the frame that shows the new size.
@@ -465,7 +464,7 @@ public:
         _slide.advance(now);
 
         if (_settling && root() != nullptr) {
-            root()->relayout();
+            root()->reflow();
         }
 
         // Laid out here rather than in the frame, so the scroll lands in the frame that shows the new size.

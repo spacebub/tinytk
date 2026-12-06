@@ -83,12 +83,23 @@ public:
     //! Schedules a layout of the whole tree, run by the next \ref settle().
     void relayout() { _relayout = true; }
 
+    //! Schedules a layout of the whole tree for a change that only moves or resizes widgets, such as a slide.
+    //!
+    //! The layout repaints only what moved, through \ref Widget::repaint_moved() of each widget whose box
+    //! changed. A \ref relayout() or a change of the \ref Theme before the next \ref settle() repaints the
+    //! whole window as usual. A change that alters how a widget looks within an unchanged box needs one of those,
+    //! or the widget repaints itself.
+    void reflow() { _reflow = true; }
+
+    //! Tests whether a layout asked for by \ref reflow() is running.
+    [[nodiscard]] bool reflowing() const { return _reflowing; }
+
     //! Runs a scheduled layout and returns true, or returns false when none is due.
     //!
     //! A change of the \ref Theme since the last layout also schedules one. The layout places the page and every
-    //! layer on the whole window, damages all of it, and moves the hover off a widget that is no longer under
-    //! the pointer. Whether or not one is due, it dismisses an open popup whose owner has moved more than a
-    //! few pixels or changed size since \ref set_dismiss().
+    //! layer on the whole window, damages all of it, or only what moved after a \ref reflow(), and moves the
+    //! hover off a widget that is no longer under the pointer. Whether or not one is due, it dismisses an open
+    //! popup whose owner has moved more than a few pixels or changed size since \ref set_dismiss().
     bool settle();
 
     //! \}
@@ -112,7 +123,9 @@ public:
     const std::vector<BLRect> &take();
 
     //! Tests whether a repaint, layout or pixel move is pending.
-    bool dirty() const { return _relayout || _crowded || !_pending.empty() || !_dirty.empty() || !_shifts.empty(); }
+    bool dirty() const {
+        return _relayout || _reflow || _crowded || !_pending.empty() || !_dirty.empty() || !_shifts.empty();
+    }
 
     //! Tests whether the pending regions, merged, cover the whole window.
     bool whole();
@@ -349,7 +362,7 @@ private:
 
     void enliven(Widget *who);
 
-    void lay_out();
+    void lay_out(bool repaint);
 
     // A layer over the page. Its children are stretched to the window unless it
     // floats them: a popup is anchored to the control it dropped from and keeps
@@ -415,6 +428,8 @@ private:
     double _now = 0.0;
 
     bool _relayout = true;
+    bool _reflow = false;
+    bool _reflowing = false;
     std::uint32_t _revision = 0;
 };
 }

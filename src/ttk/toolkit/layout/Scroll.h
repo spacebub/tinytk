@@ -105,6 +105,11 @@ public:
     //! Steps a smooth scroll started by \ref wheel() and returns whether it is still moving.
     bool advance(double now) override;
 
+protected:
+    //! Repaints only the strip a plain `Scroll` gained or lost at the bottom when just its height changed, as the
+    //! content moves with the view and repaints itself. Otherwise as \ref Widget::repaint_moved().
+    void repaint_moved(const BLRect &was) const override;
+
 private:
     void settle(double offset);
 
@@ -115,6 +120,9 @@ private:
 
     double _offset = 0.0;
     double _reach = 0.0;
+
+    // Where the thumb was last painted or damaged, empty while there was none.
+    BLRect _bar{};
 
     // The wheel moves a goal that the offset closes in on by a fixed share per unit time, so quick notches
     // run together into one glide.
