@@ -51,7 +51,10 @@ public:
     // With the whole window damaged.
     std::size_t full();
 
-    // A copy of every pixel, row by row, as 0xAARRGGBB.
+    // Paints `scale` pixels to a unit of the tree, as on a display scaled by it, from the next frame on.
+    void set_scale(double scale);
+
+    // A copy of every pixel of the surface, row by row, as 0xAARRGGBB.
     [[nodiscard]] std::vector<std::uint32_t> pixels() const;
 
     // One pixel, as 0xAARRGGBB. Outside the canvas it is 0.
@@ -69,6 +72,7 @@ private:
     ttk::Root _root;
     int _width;
     int _height;
+    double _scale = 1.0;
 };
 }
 

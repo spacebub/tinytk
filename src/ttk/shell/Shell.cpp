@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -162,14 +163,30 @@ bool Shell::start(const std::string &title, const int width, const int height) {
         return false;
     }
 
-    _window = SDL_CreateWindow(
-            title.c_str(), width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN);
+    _window = SDL_CreateWindow(title.c_str(),
+                               width,
+                               height,
+                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN
+                                       | SDL_WINDOW_HIGH_PIXEL_DENSITY);
 
     if (_window == nullptr) {
         return false;
     }
 
-    SDL_SetWindowMinimumSize(_window, _minWidth, _minHeight);
+    if (const char *forced = SDL_getenv("TTK_SCALE"); forced != nullptr) {
+        _forced = std::strtod(forced, nullptr);
+    }
+
+    // The window was asked for in its own coordinates, which on X11 and Windows are pixels.
+    read_scale();
+
+    const SDL_DisplayID display = SDL_GetDisplayForWindow(_window);
+
+    if (const SDL_Point size = window_size(width, height, display); size.x != width || size.y != height) {
+        SDL_SetWindowSize(_window, size.x, size.y);
+        SDL_SetWindowPosition(
+                _window, SDL_WINDOWPOS_CENTERED_DISPLAY(display), SDL_WINDOWPOS_CENTERED_DISPLAY(display));
+    }
 
     dress_window(_window, _icon);
 
@@ -210,10 +227,11 @@ SDL_HitTestResult SDLCALL ShellHooks::hit_test(SDL_Window *window, const SDL_Poi
     SDL_GetWindowSize(window, &width, &height);
 
     if (!shell->_maximized) {
-        const bool left = at->x < EDGE;
-        const bool right = at->x >= width - EDGE;
-        const bool top = at->y < EDGE;
-        const bool bottom = at->y >= height - EDGE;
+        const double edge = EDGE / shell->_points;
+        const bool left = at->x < edge;
+        const bool right = at->x >= width - edge;
+        const bool top = at->y < edge;
+        const bool bottom = at->y >= height - edge;
 
         if (top && left) {
             return SDL_HITTEST_RESIZE_TOPLEFT;
@@ -245,7 +263,7 @@ SDL_HitTestResult SDLCALL ShellHooks::hit_test(SDL_Window *window, const SDL_Poi
         return SDL_HITTEST_NORMAL;
     }
 
-    if (shell->draggable && shell->draggable(at->x, at->y)) {
+    if (shell->draggable && shell->draggable(at->x * shell->_points, at->y * shell->_points)) {
         return SDL_HITTEST_DRAGGABLE;
     }
 
@@ -465,15 +483,53 @@ int Shell::sleep_for(const double at, const bool unseen) const {
     return static_cast<int>(std::clamp(wait, 0.0, static_cast<double>(std::numeric_limits<int>::max())));
 }
 
+void Shell::read_scale() {
+    const float display = SDL_GetWindowDisplayScale(_window);
+    const float density = SDL_GetWindowPixelDensity(_window);
+
+    const double scale = _forced > 0.0 ? _forced : display > 0.0F ? display : 1.0;
+    const double points = density > 0.0F ? density / scale : 1.0 / scale;
+
+    // SDL sends a minimum size on to the desktop even when unchanged, and on Wayland resizes a tiled window with it.
+    if (scale == _scale && points == _points) {
+        return;
+    }
+
+    _scale = scale;
+    _points = points;
+
+    SDL_SetWindowMinimumSize(_window, to_window(_minWidth), to_window(_minHeight));
+}
+
+int Shell::to_window(const int units) const {
+    return static_cast<int>(std::lround(units / _points));
+}
+
+SDL_Point Shell::window_size(const int width, const int height, const SDL_DisplayID display) const {
+    SDL_Rect area{};
+    SDL_Point size{to_window(width), to_window(height)};
+
+    if (SDL_GetDisplayUsableBounds(display, &area)) {
+        size.x = std::min(size.x, area.w);
+        size.y = std::min(size.y, area.h);
+    }
+
+    return size;
+}
+
 bool Shell::relayout() {
     if (!_surface.sync(_window)) {
         return false;
     }
 
-    const double width = _surface.width();
-    const double height = _surface.height();
+    const double scale = _scale;
 
-    if (width == _width && height == _height) {
+    read_scale();
+
+    const double width = _surface.width() / _scale;
+    const double height = _surface.height() / _scale;
+
+    if (width == _width && height == _height && scale == _scale) {
         return true;
     }
 
@@ -507,7 +563,7 @@ void Shell::draw() {
         return;
     }
 
-    compose(*_root, _surface);
+    compose(*_root, _surface, _scale);
 
     _surface.present(_window);
 }
@@ -655,7 +711,7 @@ void Shell::handle(const SDL_Event &event) {
             break;
 
         case SDL_EVENT_MOUSE_MOTION:
-            _root->motion(event.motion.x, event.motion.y);
+            _root->motion(event.motion.x * _points, event.motion.y * _points);
 
             break;
 
@@ -669,8 +725,8 @@ void Shell::handle(const SDL_Event &event) {
             const SDL_Keymod mods = SDL_GetModState();
 
             _root->press(ttk::Pointer{
-                    .x = event.button.x,
-                    .y = event.button.y,
+                    .x = event.button.x * _points,
+                    .y = event.button.y * _points,
                     .button = which,
                     .ctrl = (mods & SDL_KMOD_CTRL) != 0,
                     .shift = (mods & SDL_KMOD_SHIFT) != 0,
@@ -699,8 +755,8 @@ void Shell::handle(const SDL_Event &event) {
             }
 
             _root->release(ttk::Pointer{
-                    .x = event.button.x,
-                    .y = event.button.y,
+                    .x = event.button.x * _points,
+                    .y = event.button.y * _points,
                     .button = which,
             });
 
@@ -713,8 +769,8 @@ void Shell::handle(const SDL_Event &event) {
             _root->wheel(event.wheel.y,
                          event.wheel.x,
                          ttk::Pointer{
-                                 .x = event.wheel.mouse_x,
-                                 .y = event.wheel.mouse_y,
+                                 .x = event.wheel.mouse_x * _points,
+                                 .y = event.wheel.mouse_y * _points,
                                  .ctrl = (mods & SDL_KMOD_CTRL) != 0,
                                  .shift = (mods & SDL_KMOD_SHIFT) != 0,
                          });
@@ -758,7 +814,7 @@ void Shell::handle(const SDL_Event &event) {
             break;
 
         case SDL_EVENT_DROP_POSITION:
-            _root->drag_files(event.drop.x, event.drop.y);
+            _root->drag_files(event.drop.x * _points, event.drop.y * _points);
 
             break;
 
@@ -779,7 +835,7 @@ void Shell::handle(const SDL_Event &event) {
             if (paths.empty()) {
                 _root->drag_files_ended();
             } else {
-                _root->drop_files(paths, event.drop.x, event.drop.y);
+                _root->drop_files(paths, event.drop.x * _points, event.drop.y * _points);
             }
 
             break;
@@ -869,24 +925,27 @@ void Shell::run() {
 }
 
 void Shell::geometry(int &x, int &y, int &width, int &height) const {
-    if (floating(_window)) {
-        SDL_GetWindowPosition(_window, &x, &y);
-        SDL_GetWindowSize(_window, &width, &height);
+    SDL_Rect at = _normal;
 
-        return;
+    if (floating(_window)) {
+        SDL_GetWindowPosition(_window, &at.x, &at.y);
+        SDL_GetWindowSize(_window, &at.w, &at.h);
     }
 
-    x = _normal.x;
-    y = _normal.y;
-    width = _normal.w;
-    height = _normal.h;
+    x = at.x;
+    y = at.y;
+    width = static_cast<int>(std::lround(at.w * _points));
+    height = static_cast<int>(std::lround(at.h * _points));
 }
 
 void Shell::set_geometry(const std::optional<SDL_Point> at, const int width, const int height, const bool maximized) {
     if (width > 0 && height > 0) {
-        SDL_SetWindowSize(_window, width, height);
-        _normal.w = width;
-        _normal.h = height;
+        const SDL_Point size =
+                window_size(width, height, at ? SDL_GetDisplayForPoint(&*at) : SDL_GetDisplayForWindow(_window));
+
+        _normal.w = size.x;
+        _normal.h = size.y;
+        SDL_SetWindowSize(_window, _normal.w, _normal.h);
     } else {
         SDL_GetWindowSize(_window, &_normal.w, &_normal.h);
     }

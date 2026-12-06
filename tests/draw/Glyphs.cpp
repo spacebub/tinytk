@@ -18,6 +18,7 @@
 #include "support/Sandbox.h"
 #include "ttk/draw/Glyphs.h"
 #include "ttk/draw/Paint.h"
+#include "ttk/draw/Pixels.h"
 
 namespace {
 using ttk::Glyphs::Glyph;
@@ -277,6 +278,22 @@ TEST_F(Sheet, ScaledContextDrawsLarger) {
     ASSERT_TRUE(found.any());
     EXPECT_GT(found.x1 - found.x0, static_cast<int>(ttk::Glyphs::span(2.0F)));
     EXPECT_LE(found.x1, static_cast<int>((5.0 + ttk::Glyphs::span(2.0F)) * 2.0) + 2);
+}
+
+TEST_F(Sheet, AtTheDisplayScaleAGlyphLandsOnWholeWindowPixels) {
+    ttk::Pixels::set_scale(1.5);
+    context.save();
+    context.scale(1.5);
+    ttk::Glyphs::draw(context, Glyph::Copy, {10.3, 7.0}, 1.2F, BLRgba32(0xffffffff));
+    context.restore();
+
+    const std::vector<std::uint32_t> scaled = drawn();
+
+    ttk::Pixels::set_scale(1.0);
+    wipe();
+    ttk::Glyphs::draw(context, Glyph::Copy, {15.0, 11.0}, 1.8F, BLRgba32(0xffffffff));
+
+    EXPECT_EQ(drawn(), scaled);
 }
 
 TEST_F(Sheet, TurnRotatesAboutTheCentre) {

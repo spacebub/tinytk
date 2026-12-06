@@ -16,6 +16,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -27,6 +28,7 @@
 #include "draw/Pixels.h"
 #include "support/Canvas.h"
 #include "support/Sandbox.h"
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Typeface.h"
 
 namespace {
@@ -771,6 +773,107 @@ TEST_F(Drawn, DrawUnderAScaleStaysInsideTheLineBox) {
     ASSERT_TRUE(found.any());
     EXPECT_GE(found.y0, (top.y * 1.5) - pad);
     EXPECT_LE(found.y1, ((top.y + type().line_height(body())) * 1.5) + pad);
+}
+
+// At the display scale a run is drawn in window pixels by the scaled font, so it matches that font drawn there.
+class AtScale : public Drawn {
+protected:
+    void TearDown() override {
+        ttk::Pixels::set_scale(1.0);
+        Drawn::TearDown();
+    }
+
+    // The pixels `draw` leaves on a context at `scale` and at the display scale, then on a plain one where it is
+    // handed the font at the scaled size and the scale applied to its points.
+    template <typename Draw>
+    std::pair<std::vector<std::uint32_t>, std::vector<std::uint32_t>> both(const double scale, Draw draw) {
+        ttk::Pixels::set_scale(scale);
+
+        context.save();
+        context.scale(scale);
+        draw(body(), 1.0);
+        context.restore();
+        settle();
+
+        const std::vector<std::uint32_t> scaled = tests::pixels(image);
+
+        context.fill_all(BLRgba32(GROUND));
+        draw(type().at(ttk::Typeface::regular, 14.0F * static_cast<float>(scale)), scale);
+        settle();
+
+        return {scaled, tests::pixels(image)};
+    }
+};
+
+TEST_F(AtScale, DrawMatchesTheScaledFontInWindowPixels) {
+    for (const double scale : {1.5, 2.0, 1.25}) {
+        const auto [scaled, plain] = both(scale, [&](const BLFont &font, const double by) {
+            type().draw(context, font, {10.4 * by, 7.3 * by}, "Scaled Éjy", BLRgba32(0xffffffff));
+        });
+
+        EXPECT_EQ(scaled, plain) << "at " << scale;
+
+        context.fill_all(BLRgba32(GROUND));
+    }
+}
+
+TEST_F(AtScale, DrawOnceMatchesTheScaledFontInWindowPixels) {
+    const auto [scaled, plain] = both(1.5, [&](const BLFont &font, const double by) {
+        type().draw_once(context, font, {6.0 * by, 9.6 * by}, "A long line cut short", BLRgba32(0xffffffff), 90.0 * by);
+    });
+
+    EXPECT_EQ(scaled, plain);
+}
+
+TEST_F(AtScale, DrawOnceWithBandsMatchesTheScaledFontInWindowPixels) {
+    const auto [scaled, plain] = both(1.5, [&](const BLFont &font, const double by) {
+        const std::vector<ttk::Typeface::Band> bands{
+                {.from = 10.0 * by, .to = 30.0 * by, .tone = BLRgba32(0xffff0000)}};
+
+        type().draw_once(context, font, {6.0 * by, 9.6 * by}, "Banded line", BLRgba32(0xffffffff), 150.0 * by, bands);
+    });
+
+    EXPECT_EQ(scaled, plain);
+}
+
+TEST_F(AtScale, DrawCentredMatchesTheScaledFontInWindowPixels) {
+    const auto [scaled, plain] = both(1.5, [&](const BLFont &font, const double by) {
+        type().draw_centred(
+                context, font, {4.0 * by, 3.0 * by}, static_cast<float>(25.0 * by), "Centred", BLRgba32(0xffffffff));
+    });
+
+    EXPECT_EQ(scaled, plain);
+}
+
+TEST_F(AtScale, DrawTrackedMatchesTheScaledFontInWindowPixels) {
+    const auto [scaled, plain] = both(1.5, [&](const BLFont &font, const double by) {
+        type().draw_tracked(
+                context, font, {4.0 * by, 3.0 * by}, "TRACKED", BLRgba32(0xffffffff), static_cast<float>(1.5 * by));
+    });
+
+    EXPECT_EQ(scaled, plain);
+}
+
+TEST_F(AtScale, AScaleOtherThanTheDisplayOneDrawsAsTransformed) {
+    ttk::Pixels::set_scale(2.0);
+
+    context.save();
+    context.scale(1.9);
+    type().draw(context, body(), {10.0, 10.0}, "Growing", BLRgba32(0xffffffff));
+    context.restore();
+
+    const std::vector<std::uint32_t> grown = (settle(), tests::pixels(image));
+
+    context.fill_all(BLRgba32(GROUND));
+    ttk::Pixels::set_scale(1.0);
+
+    context.save();
+    context.scale(1.9);
+    type().draw(context, body(), {10.0, 10.0}, "Growing", BLRgba32(0xffffffff));
+    context.restore();
+    settle();
+
+    EXPECT_EQ(tests::pixels(image), grown);
 }
 
 TEST_F(Drawn, DrawOfNothingDrawsNothing) {

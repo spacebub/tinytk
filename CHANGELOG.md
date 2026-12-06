@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Shell` follows the display scale on Wayland, X11 and Windows, so a window is sharp and the same size
+  at any scale. The `TTK_SCALE` environment variable overrides it (#1)
+- `compose` takes a scale and paints the tree that many pixels to a unit (#1)
+- `Pixels::scale` returns the display scale. `Pixels::Window` lets a widget draw straight in pixels of the
+  window, for an image it keeps at the display scale (#1)
+- Text, icons, fills, rounded boxes and outlines land on whole pixels at any scale, so they stay crisp at
+  125% and 150% too (#1)
+
+### Changed
+
+- `Shell` sizes, the minimum size and the size from `Shell::geometry` are in logical pixels. One logical
+  pixel is one pixel at 100% and two at 200%. `Shell::resized` reports logical pixels too, and a window
+  larger than the display is cut to fit it (#1)
+- `Root::Shift::dy` and the distance given to `Root::shift` are fractional, as the offset of a `Scroll`
+  is whole pixels of the window rather than logical ones (#1)
+
 ## 1.21.1 - 2026-12-06
 
 ### Changed

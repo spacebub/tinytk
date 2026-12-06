@@ -51,6 +51,10 @@ public:
 
     //! Opens a hidden window titled `title` of `width` by `height` logical pixels and returns true.
     //!
+    //! Logical pixels follow the desktop's display scale, two pixels to one at 200%. A positive number in the
+    //! `TTK_SCALE` environment variable takes the place of that scale. A window larger than the display is cut
+    //! to fit it.
+    //!
     //! Initialises SDL video, creates the window surface, loads the fonts, follows the desktop's light or dark
     //! preference and creates the root returned by \ref ui(). Returns false when the platform gives no window,
     //! no surface or no font, which the caller should turn into a clean exit. The window is shown by \ref run().
@@ -99,7 +103,7 @@ public:
     //! ignored. Does nothing outside Windows.
     static void set_outline(BLRgba32 edge);
 
-    //! Called with a point `[x, y]` in window coordinates to ask whether a press there drags the window.
+    //! Called with a point `[x, y]` in logical pixels to ask whether a press there drags the window.
     //!
     //! Return true for empty parts of a title bar. Not called for the 6 pixel resize border of a window that
     //! is not maximized, nor while a widget holds the pointer grab. Null makes no point draggable.
@@ -108,8 +112,7 @@ public:
     //! Called when the desktop asks for the window to close. The loop ends after it returns.
     std::function<void()> closing;
 
-    //! Called with the new width and height, in pixels of the window surface, after the root has been resized
-    //! to them.
+    //! Called with the new width and height, in logical pixels, after the root has been resized to them.
     std::function<void(double, double)> resized;
 
     //! Called when the mouse back side button is released. Side buttons never reach the widgets.
@@ -165,8 +168,8 @@ public:
     //! created on first use and kept for the life of the shell.
     void set_cursor(ttk::Cursor wanted);
 
-    //! Stores the position of the window in `x` and `y` and its size in `width` and `height`, all in logical
-    //! pixels.
+    //! Stores the position of the window in `x` and `y`, in the desktop's coordinates, and its size in `width`
+    //! and `height`, in logical pixels.
     //!
     //! While the window is maximized, minimized or fullscreen this is the last position and size it had
     //! outside those states, the ones a restore returns to. Test \ref maximized() for the state itself.
@@ -174,8 +177,8 @@ public:
     //! report where the window is, and the position stored there is `[0, 0]`.
     void geometry(int &x, int &y, int &width, int &height) const;
 
-    //! Resizes the window to `width` by `height`, moves it to `at` and maximizes it when `maximized` is true, in
-    //! logical pixels. Call it after \ref start() and before \ref run().
+    //! Resizes the window to `width` by `height` logical pixels, moves it to `at` in the desktop's coordinates
+    //! and maximizes it when `maximized` is true. Call it after \ref start() and before \ref run().
     //!
     //! The size is kept unless both `width` and `height` are positive. The position is kept when `at` is empty,
     //! which leaves it to the desktop. A position can be negative. It is moved with \ref Placement::fit() onto
@@ -218,6 +221,15 @@ private:
 
     void read_refresh();
 
+    // Reads the display scale. When it changed, sets the minimum size again in window coordinates to match.
+    void read_scale();
+
+    // Window coordinates are logical pixels on Wayland and macOS, and pixels on X11 and Windows.
+    [[nodiscard]] int to_window(int units) const;
+
+    // `width` by `height` logical pixels in window coordinates, cut to the usable area of `display`.
+    [[nodiscard]] SDL_Point window_size(int width, int height, SDL_DisplayID display) const;
+
     SDL_Window *_window = nullptr;
     BLImage _icon;
 
@@ -245,6 +257,12 @@ private:
 
     double _width = 0.0;
     double _height = 0.0;
+
+    // Zero until start() reads them, so the first read sets the minimum size.
+    double _scale = 0.0;
+    double _forced = 0.0;
+    // Logical pixels in one unit of window coordinates.
+    double _points = 0.0;
 
     // Position and size outside maximized, minimized and fullscreen, which SDL does not report in those states.
     SDL_Rect _normal{};

@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "ttk/draw/Glyphs.h"
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Svg.h"
 
 namespace ttk {
@@ -524,6 +525,20 @@ void Glyphs::draw(BLContext &context,
                   const float weight,
                   const BLRgba32 tone,
                   const float turn) {
+    // On whole pixels of the window, as text is, so a glyph next to a label sits as crisp and one mask serves it.
+    if (const Pixels::Window pixels{context}) {
+        const BLPoint at = pixels.point(origin);
+
+        draw(context,
+             glyph,
+             BLPoint{std::round(at.x), std::round(at.y)},
+             weight * static_cast<float>(pixels.factor()),
+             tone,
+             turn);
+
+        return;
+    }
+
     if (turn != 0.0F) {
         const double side = element * weight;
 

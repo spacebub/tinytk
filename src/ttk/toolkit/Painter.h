@@ -61,7 +61,7 @@ enum class Align : std::uint8_t {
 //! Drawing interface handed to \ref Widget::paint(): shapes, text and clipping over a Blend2D context.
 //!
 //! A painter draws one damaged rectangle at a time, \ref clip(), and the context is already clipped to it.
-//! All coordinates are in window pixels and all text is UTF-8. \ref fill(), \ref round(), \ref outline() and
+//! All coordinates are in logical pixels and all text is UTF-8. \ref fill(), \ref round(), \ref outline() and
 //! \ref circle() draw nothing where \ref needed() rejects their box. They, \ref path() and \ref stroke() draw
 //! nothing for a fully transparent `tone`.
 class Painter {
@@ -97,17 +97,20 @@ public:
     //! Tests whether any of `box` lies inside \ref clip(). Use it to skip painting what is not being repainted.
     //!
     //! Returns false for an empty box. While the painter has been told of a transform through \ref transformed()
-    //! it returns true for any other box, as \ref clip() is in window pixels and `box` is not. Otherwise it returns
-    //! false for every box while \ref clip() is empty.
+    //! it returns true for any other box, as \ref clip() is in logical pixels of the window and `box` is not.
+    //! Otherwise it returns false for every box while \ref clip() is empty.
     bool needed(const BLRect &box) const;
 
     //! Tells the painter whether \ref context() carries a transform. \ref aim() resets it.
     //!
     //! While it does, \ref needed() accepts every box that is not empty and \ref paragraph() culls no line, since
-    //! neither can be tested against \ref clip() in window pixels.
+    //! neither can be tested against \ref clip().
     void transformed(const bool on) const { _transformed = on; }
 
     //! Fills `box` with `tone`.
+    //!
+    //! At a display scale other than 1, see \ref Pixels, the edges of `box`, the clip of \ref push() and the sides
+    //! of \ref round() and \ref outline() land on whole pixels of the window.
     void fill(const BLRect &box, BLRgba32 tone) const;
     //! Fills `box` with `tone` with its corners rounded by `radius`.
     //!

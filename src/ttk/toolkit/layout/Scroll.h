@@ -29,13 +29,14 @@ public:
     Widget *hold(Ptr child);
 
     //! Returns the scroll offset in pixels, which is how far the top of the content lies above the top of the
-    //! view. Always a whole number between 0 and \ref reach() less the view height.
+    //! view. Always between 0 and \ref reach() less the view height, on whole pixels of the window, so a whole
+    //! number at a display scale of 1.
     [[nodiscard]] double offset() const { return _offset; }
 
     //! Scrolls to `offset` at once and stops any wheel glide in progress.
     //!
-    //! `offset` is clamped to the scrollable range and rounded to whole pixels. When nothing above the view
-    //! clips it, the window moves the pixels already painted and repaints only what came into view.
+    //! `offset` is clamped to the scrollable range and rounded to whole pixels of the window. When nothing above
+    //! the view clips it, the window moves the pixels already painted and repaints only what came into view.
     void scroll_to(double offset);
 
     //! Scrolls the least distance that brings `wanted`, in window coordinates, into view.

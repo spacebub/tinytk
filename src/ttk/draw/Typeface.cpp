@@ -20,6 +20,7 @@
 #define TTK_MERGE_SSE2
 #endif
 
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Typeface.h"
 #include "ttk/system/Env.h"
 #include "ttk/system/Paths.h"
@@ -490,6 +491,33 @@ const BLFont &Typeface::at(const int weight, const float size) {
     return _fonts.emplace(at, std::move(font)).first->second;
 }
 
+const BLFont &Typeface::scaled(const BLFont &font, const double scale) {
+    if (scale != _scaledAt) {
+        _scaled.clear();
+        _scaledAt = scale;
+    }
+
+    const auto key = reinterpret_cast<std::uintptr_t>(&font);
+
+    if (const auto found = _scaled.find(key); found != _scaled.end()) {
+        return *found->second;
+    }
+
+    const BLFont *made = &font;
+
+    for (const auto &[weight, face] : _faces) {
+        if (face.equals(font.face())) {
+            made = &at(weight, font.size() * static_cast<float>(scale));
+
+            break;
+        }
+    }
+
+    _scaled.emplace(key, made);
+
+    return *made;
+}
+
 Typeface::Shaped &Typeface::shaped(const BLFont &font, const std::string_view run) {
     const auto key = reinterpret_cast<std::uintptr_t>(&font);
 
@@ -751,6 +779,17 @@ void Typeface::draw_tracked(BLContext &context,
                             const std::string_view run,
                             const BLRgba32 tone,
                             const float tracking) {
+    if (const Pixels::Window pixels{context}) {
+        draw_tracked(context,
+                     scaled(font, pixels.factor()),
+                     pixels.point(top),
+                     run,
+                     tone,
+                     static_cast<float>(tracking * pixels.factor()));
+
+        return;
+    }
+
     const BLFontMetrics metrics = font.metrics();
     const double baseline = std::floor(top.y + metrics.ascent + 0.5);
     double x = top.x;
@@ -843,6 +882,12 @@ void Typeface::draw(
         return;
     }
 
+    if (const Pixels::Window pixels{context}) {
+        draw(context, scaled(font, pixels.factor()), pixels.point(top), run, tone);
+
+        return;
+    }
+
     const BLFontMetrics metrics = font.metrics();
 
     lay(context, font, shaped(font, run), BLPoint{top.x, std::floor(top.y + metrics.ascent + 0.5)}, tone);
@@ -855,6 +900,17 @@ void Typeface::draw_centred(BLContext &context,
                             const std::string_view run,
                             const BLRgba32 tone) {
     if (run.empty()) {
+        return;
+    }
+
+    if (const Pixels::Window pixels{context}) {
+        draw_centred(context,
+                     scaled(font, pixels.factor()),
+                     pixels.point(top),
+                     static_cast<float>(height * pixels.factor()),
+                     run,
+                     tone);
+
         return;
     }
 
@@ -990,6 +1046,12 @@ void Typeface::draw_once(BLContext &context,
         return;
     }
 
+    if (const Pixels::Window pixels{context}) {
+        draw_once(context, scaled(font, pixels.factor()), pixels.point(top), run, tone, room * pixels.factor());
+
+        return;
+    }
+
     const BLPoint origin{top.x, std::floor(top.y + font.metrics().ascent + 0.5)};
 
     if (!maskable(context, origin)) {
@@ -1034,6 +1096,20 @@ void Typeface::draw_once(BLContext &context,
     }
 
     if (run.empty() || room <= 0.0) {
+        return;
+    }
+
+    if (const Pixels::Window pixels{context}) {
+        const double scale = pixels.factor();
+
+        _bands.clear();
+
+        for (const Band &band : bands) {
+            _bands.push_back(Band{.from = band.from * scale, .to = band.to * scale, .tone = band.tone});
+        }
+
+        draw_once(context, scaled(font, scale), pixels.point(top), run, tone, room * scale, _bands);
+
         return;
     }
 

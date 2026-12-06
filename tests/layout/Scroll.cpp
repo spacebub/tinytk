@@ -949,7 +949,7 @@ TEST(Scroll, ScrollMovesThePaintedPixels) {
     const std::vector<ttk::Root::Shift> shifts = canvas.root().take_shifts();
 
     ASSERT_EQ(shifts.size(), 1U);
-    EXPECT_EQ(shifts[0].dy, -30);
+    EXPECT_EQ(shifts[0].dy, -30.0);
     EXPECT_EQ(shifts[0].region.x, 0);
     EXPECT_EQ(shifts[0].region.y, 0);
     EXPECT_EQ(shifts[0].region.w, 400);
@@ -957,7 +957,65 @@ TEST(Scroll, ScrollMovesThePaintedPixels) {
 
     mounted.scroll->scroll_to(10.0);
 
-    EXPECT_EQ(canvas.root().take_shifts().at(0).dy, 20);
+    EXPECT_EQ(canvas.root().take_shifts().at(0).dy, 20.0);
+}
+
+TEST(Scroll, OffsetsAtAFractionalScaleLandOnWholeWindowPixels) {
+    tests::Canvas canvas;
+
+    canvas.set_scale(1.5);
+
+    const Mounted mounted = page(canvas, 1200.0);
+
+    canvas.root().take_shifts();
+
+    for (const double offset : {10.0, 11.0, 30.3, 7.0}) {
+        mounted.scroll->scroll_to(offset);
+
+        const double pixels = mounted.scroll->offset() * 1.5;
+
+        EXPECT_DOUBLE_EQ(pixels, std::round(pixels)) << "at " << offset;
+        EXPECT_NEAR(mounted.scroll->offset(), offset, 0.34) << "at " << offset;
+
+        for (const ttk::Root::Shift &moved : canvas.root().take_shifts()) {
+            EXPECT_DOUBLE_EQ(moved.dy * 1.5, std::round(moved.dy * 1.5)) << "at " << offset;
+        }
+    }
+}
+
+TEST(Scroll, GlideFramesAtAFractionalScaleMovePixelsAndMatchAFullRepaint) {
+    tests::Canvas canvas;
+
+    canvas.set_scale(1.5);
+    page(canvas, 1200.0);
+    canvas.full();
+    canvas.root().wheel(-3.0, 200, 100);
+
+    double now = 0.0;
+
+    for (int frame = 0; frame < FRAMES && canvas.root().busy(); ++frame) {
+        now += FRAME;
+
+        EXPECT_LT(canvas.frame_at(now), static_cast<std::size_t>(400 * 240 * 2.25 / 3))
+                << "a glide frame repainted the viewport at " << now;
+
+        ASSERT_TRUE(canvas.matches_full()) << "glide partial/full mismatch at " << now;
+    }
+}
+
+TEST(Scroll, ViewOffTheRowGridAtAFractionalScaleMatchesAFullRepaint) {
+    tests::Canvas canvas;
+
+    canvas.set_scale(1.25);
+
+    const Mounted mounted = floating(canvas, {20, 30.25, 300, 150.5}, 1000.0);
+
+    for (const double offset : {3.0, 17.0, 9.0, 160.0, 140.0, 850.0, 0.0}) {
+        mounted.scroll->scroll_to(offset);
+        canvas.frame();
+
+        EXPECT_TRUE(canvas.matches_full()) << "at " << offset;
+    }
 }
 
 TEST(Scroll, FractionalViewShiftsOnlyWholePixels) {

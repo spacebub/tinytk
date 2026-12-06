@@ -317,4 +317,119 @@ TEST_F(Composed, ComposeIntoASecondSurfacePaintsItWhole) {
     other.present();
     other.detach();
 }
+
+std::vector<std::uint32_t> pixels_of(const ttk::Surface &surface) {
+    BLImageData data{};
+    std::vector<std::uint32_t> out;
+
+    if (surface.image().get_data(&data) != BL_SUCCESS) {
+        return out;
+    }
+
+    for (int y = 0; y < data.size.h; ++y) {
+        const auto *row = reinterpret_cast<const std::uint32_t *>(static_cast<const std::uint8_t *>(data.pixel_data)
+                                                                  + (static_cast<std::ptrdiff_t>(y) * data.stride));
+
+        out.insert(out.end(), row, row + data.size.w);
+    }
+
+    return out;
+}
+
+std::uint32_t pixel_of(const ttk::Surface &surface, const int x, const int y) {
+    return rgb(pixels_of(surface)[(static_cast<std::size_t>(y) * surface.width()) + x]);
+}
+
+// A surface `scale` times the canvas, painted whole from the canvas root.
+class Scaled {
+public:
+    Scaled(tests::Canvas &canvas, const double scale) : _canvas(canvas), _scale(scale) {
+        _surface.attach(static_cast<int>(WIDTH * scale), static_cast<int>(HEIGHT * scale));
+    }
+
+    ~Scaled() { _surface.detach(); }
+
+    Scaled(const Scaled &) = delete;
+    Scaled &operator=(const Scaled &) = delete;
+    Scaled(Scaled &&) = delete;
+    Scaled &operator=(Scaled &&) = delete;
+
+    ttk::Surface &surface() { return _surface; }
+
+    std::size_t frame() {
+        const std::size_t painted = ttk::compose(_canvas.root(), _surface, _scale);
+
+        _surface.present();
+
+        return painted;
+    }
+
+    bool matches_full() {
+        Scaled fresh(_canvas, _scale);
+
+        _canvas.root().damage_all();
+        fresh.frame();
+
+        return pixels_of(fresh.surface()) == pixels_of(_surface);
+    }
+
+private:
+    tests::Canvas &_canvas;
+    ttk::Surface _surface;
+    double _scale;
+};
+
+TEST_F(Composed, AScaledSurfacePaintsTheTreeAtItsScale) {
+    probe({10, 10, 20, 20}, RED);
+
+    Scaled scaled(canvas, 2.0);
+
+    EXPECT_EQ(scaled.frame(), WINDOW * 4);
+
+    const std::uint32_t background = rgb(ttk::Theme::palette().background.value);
+
+    EXPECT_EQ(pixel_of(scaled.surface(), 20, 20), rgb(RED));
+    EXPECT_EQ(pixel_of(scaled.surface(), 59, 59), rgb(RED));
+    EXPECT_EQ(pixel_of(scaled.surface(), 19, 19), background);
+    EXPECT_EQ(pixel_of(scaled.surface(), 60, 60), background);
+}
+
+TEST_F(Composed, ScaledDamageCoversTheScaledPixels) {
+    Scaled scaled(canvas, 2.0);
+
+    scaled.frame();
+    canvas.root().damage({10, 10, 20, 20});
+
+    EXPECT_EQ(scaled.frame(), 1600U);
+}
+
+TEST_F(Composed, AShiftAtAWholeScaleMatchesAFullRepaint) {
+    Stripes *rows = stripes();
+    Scaled scaled(canvas, 2.0);
+
+    scaled.frame();
+    rows->offset = 7;
+
+    ASSERT_TRUE(canvas.root().shift(rows, {0, 0, WIDTH, HEIGHT}, -7));
+
+    canvas.root().damage({0, HEIGHT - 7.0, WIDTH, 7});
+
+    EXPECT_EQ(scaled.frame(), static_cast<std::size_t>(WIDTH) * 7 * 4) << "the move was repainted";
+    EXPECT_TRUE(scaled.matches_full());
+}
+
+TEST_F(Composed, AShiftAtAFractionalScaleIsRepainted) {
+    Stripes *rows = stripes();
+    Scaled scaled(canvas, 1.5);
+
+    scaled.frame();
+    rows->offset = 7;
+
+    ASSERT_TRUE(canvas.root().shift(rows, {0, 0, WIDTH, HEIGHT}, -7));
+
+    canvas.root().damage({0, HEIGHT - 7.0, WIDTH, 7});
+    scaled.frame();
+
+    EXPECT_TRUE(scaled.matches_full());
+}
 }
