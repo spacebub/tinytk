@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `CollapsiblePanel::follow_open` also works on a panel that is already open. On the next `set_open(true)`
+  the body slides to its new height and the panel scrolls into view. A control in the heading can switch
+  what the body shows and bring it into view
+- `CollapsiblePanel` and `DisclosureHeading` scroll in the same frame as they slide, so the page no longer
+  shows a frame of the slide before the scroll catches up
+
 ## 1.21.0 - 2026-12-06
 
 ### Added

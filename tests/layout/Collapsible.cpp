@@ -657,6 +657,72 @@ TEST_F(Followed, AnOpenAfterFollowOpenScrollsLikeAClick) {
     EXPECT_EQ(scroll->offset(), BODY + 16.0);
 }
 
+TEST_F(Followed, EveryFrameOfAClickOpenKeepsTheBottomInView) {
+    panel->body()->append(std::make_unique<Block>(10.0, BODY, INSIDE));
+    canvas.root().set_now(START);
+
+    const double y = panel->box().y + 30.0;
+
+    canvas.root().press(ttk::Pointer{.x = 100, .y = y});
+    canvas.root().release(ttk::Pointer{.x = 100, .y = y});
+
+    for (int frame = 0; frame <= 20; ++frame) {
+        canvas.frame_at(START + (frame / 60.0));
+
+        ASSERT_NEAR(panel->box().y + panel->box().h, 240.0, 1.0) << "frame " << frame;
+    }
+}
+
+// The panel is open and its body grows, as when a control in the heading switches what it shows.
+TEST_F(Followed, AFollowOnAnOpenPanelSlidesToTheNewHeightInView) {
+    constexpr double MORE = 20.0;
+    constexpr double LATER = START + 1.0;
+
+    open(BODY, false);
+
+    const double before = panel->box().h;
+
+    panel->body()->append(std::make_unique<Block>(10.0, MORE, INSIDE));
+    panel->follow_open();
+    panel->set_open(true);
+
+    for (int frame = 0; frame <= 20; ++frame) {
+        canvas.frame_at(LATER + (frame / 60.0));
+
+        ASSERT_NEAR(panel->box().y + panel->box().h, 240.0, 1.0) << "frame " << frame;
+
+        if (frame == 6) {
+            EXPECT_GT(panel->box().h, before);
+            EXPECT_LT(panel->box().h, before + 16.0 + MORE);
+        }
+    }
+
+    EXPECT_EQ(panel->box().h, before + 16.0 + MORE);
+    EXPECT_EQ(scroll->offset(), BODY + 16.0 + 16.0 + MORE);
+}
+
+// As a caller that syncs the open state on every change does.
+TEST_F(Followed, AnOpenRepeatedEveryFrameStillEndsTheFollow) {
+    panel->body()->append(std::make_unique<Block>(10.0, BODY, INSIDE));
+    canvas.root().set_now(START);
+
+    const double y = panel->box().y + 30.0;
+
+    canvas.root().press(ttk::Pointer{.x = 100, .y = y});
+    canvas.root().release(ttk::Pointer{.x = 100, .y = y});
+
+    for (int frame = 0; frame <= 40; ++frame) {
+        panel->set_open(true);
+        canvas.frame_at(START + (frame / 60.0));
+    }
+
+    scroll->scroll_to(0.0);
+    panel->set_open(true);
+    canvas.frame_at(START + 1.0);
+
+    EXPECT_EQ(scroll->offset(), 0.0);
+}
+
 TEST_F(Followed, ARequestThatOpensNothingIsDropped) {
     panel->follow_open();
     panel->set_open(false);

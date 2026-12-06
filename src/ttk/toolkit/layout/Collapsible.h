@@ -94,16 +94,23 @@ public:
     //! Returns the pill shown after the title. It is hidden until the caller shows it.
     [[nodiscard]] Pill *pill() const { return _pill; }
 
-    //! Makes the next opening scroll the panel into view, as a click on the heading does. For a control in
-    //! \ref tools() that opens the panel.
+    //! Makes the next \ref set_open() with `true` scroll the panel into view, as a click on the heading does.
+    //! For a control in \ref tools() that opens the panel or changes what an open body shows.
     void follow_open() { _follow = true; }
 
-    //! Opens or closes the panel, turning the chevron and sliding the body over 0.22 seconds. Does nothing
-    //! when the panel is already in that state.
+    //! Opens or closes the panel, turning the chevron and sliding the body over 0.22 seconds. When the panel
+    //! is already open and \ref follow_open() was called, the body slides to its new height on the next
+    //! frame and the panel scrolls into view.
     void set_open(const bool open) {
-        _follow = _follow && open && !_open;
+        _follow = _follow && open;
 
         if (_open == open) {
+            // The caller changes the body after this, so it is measured on the next frame.
+            if (_follow) {
+                _refit = true;
+                wake();
+            }
+
             return;
         }
 
@@ -136,9 +143,12 @@ public:
     }
 
     //! Returns the heading and padding height plus the body height scaled by how far the body has slid
-    //! open. While closing, the body height is the one measured when the close began.
+    //! open. While closing, the body height is the one measured when the close began. While the body
+    //! slides to a new height, it is the height reached so far.
     double natural_height(Typeface &type, const double width) override {
-        const double body = !_open && _slide.live() ? _held : _body->natural_height(type, width - 32.0);
+        const double body = !_open && _slide.live() ? _held
+                            : _resize.live()        ? _resize.value()
+                                                    : _body->natural_height(type, width - 32.0);
 
         return Theme::control + 32.0 + (_slide.value() > 0.0 ? (body + 16.0) * _slide.value() : 0.0);
     }
@@ -221,17 +231,27 @@ public:
         _overHead = false;
     }
 
-    //! Steps the chevron and the slide, asking for a new layout each frame while they run, and returns
-    //! whether either is still running.
+    //! Steps the chevron, the slide and the resize of the body, asking for a new layout each frame while they
+    //! run, and returns whether any is still running.
     bool advance(const double now) override {
-        // The box is from the layout before the last step, so the follow runs a frame past the slide.
-        if (_follow && _open) {
-            detail::show_whole(*this);
-            _follow = _slide.live();
+        if (_refit && root() != nullptr) {
+            _refit = false;
+
+            if (!_resize.live()) {
+                _resize.set(static_cast<float>(_body->box().h));
+            }
+
+            // A repeated set_open(true) with the body unchanged leaves the run alone.
+            _resize.toward(static_cast<float>(_body->natural_height(root()->type(), _box.w - 32.0)),
+                           now,
+                           0.22,
+                           Anim::Curve::CubicOut);
+            _settling = true;
         }
 
         _turn.advance(now);
         _slide.advance(now);
+        _resize.advance(now);
 
         // The panel grows, so the page under it moves: that is a relayout, but one
         // asked for per frame only while it is actually sliding.
@@ -239,9 +259,16 @@ public:
             root()->relayout();
         }
 
+        // Laid out here rather than in the frame, so the scroll lands in the frame that shows the new size.
+        if (_follow && _open && root() != nullptr) {
+            root()->settle();
+            detail::show_whole(*this);
+            _follow = _slide.live() || _resize.live();
+        }
+
         invalidate();
 
-        if (!_turn.live() && !_slide.live() && !(_follow && _open)) {
+        if (!_turn.live() && !_slide.live() && !_resize.live()) {
             _settling = false;
 
             return false;
@@ -275,11 +302,13 @@ private:
 
     Anim::Tween _turn;
     Anim::Tween _slide;
+    Anim::Tween _resize;
 
     bool _open = false;
     bool _overHead = false;
     bool _settling = false;
     bool _follow = false;
+    bool _refit = false;
 };
 
 //! Heading with a turning chevron that folds the content below it, without a panel around either.
@@ -432,12 +461,6 @@ public:
     //! Steps the chevron and the slide, asking for a new layout each frame while they run, and returns
     //! whether either is still running.
     bool advance(const double now) override {
-        // The box is from the layout before the last step, so the follow runs a frame past the slide.
-        if (_follow && _open) {
-            detail::show_whole(*this);
-            _follow = _slide.live();
-        }
-
         _turn.advance(now);
         _slide.advance(now);
 
@@ -445,9 +468,16 @@ public:
             root()->relayout();
         }
 
+        // Laid out here rather than in the frame, so the scroll lands in the frame that shows the new size.
+        if (_follow && _open && root() != nullptr) {
+            root()->settle();
+            detail::show_whole(*this);
+            _follow = _slide.live();
+        }
+
         invalidate();
 
-        if (!_turn.live() && !_slide.live() && !(_follow && _open)) {
+        if (!_turn.live() && !_slide.live()) {
             _settling = false;
 
             return false;
