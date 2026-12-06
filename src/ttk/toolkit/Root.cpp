@@ -213,7 +213,7 @@ const std::vector<BLRect> &Root::take() {
     return _taken;
 }
 
-bool Root::shift(const Widget *who, const BLRect &region, const int dy) {
+bool Root::shift(const Widget *who, const BLRect &region, const double dy) {
     const Widget *top = who;
 
     for (const Widget *up = who->parent(); up != nullptr; up = up->parent()) {
@@ -256,8 +256,13 @@ bool Root::shift(const Widget *who, const BLRect &region, const int dy) {
 
     // Only damage already pending moves with these pixels. The caller adds the
     // newly exposed strips after this, in their final positions.
+    // Damage is kept in whole logical pixels, so a fractional move lands on two rows of them.
     flush();
-    _dirty.shift(_shifts.back().region, dy);
+    _dirty.shift(_shifts.back().region, static_cast<int>(std::floor(dy)));
+
+    if (dy != std::floor(dy)) {
+        _dirty.shift(_shifts.back().region, static_cast<int>(std::ceil(dy)));
+    }
 
     return true;
 }

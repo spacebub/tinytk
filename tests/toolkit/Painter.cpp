@@ -18,6 +18,7 @@
 #include <gtest/gtest.h>
 
 #include "support/Canvas.h"
+#include "ttk/draw/Pixels.h"
 #include "ttk/toolkit/Painter.h"
 
 namespace {
@@ -1232,5 +1233,100 @@ TEST_F(Written, FoldIsTheSameForTheSameRun) {
     for (std::size_t at = 0; at < first.size(); ++at) {
         EXPECT_EQ(first[at].text, second[at].text);
     }
+}
+
+// At a fractional display scale the painter lands edges on whole window pixels.
+class ScaledPainter : public ::testing::Test {
+protected:
+    static constexpr double SCALE = 1.5;
+
+    BLImage image{static_cast<int>(WIDTH * SCALE), static_cast<int>(HEIGHT * SCALE), BL_FORMAT_PRGB32};
+    BLContext context{image};
+    ttk::Painter painter{context, tests::fonts(), EVERYWHERE};
+
+    void SetUp() override {
+        ttk::Pixels::set_scale(SCALE);
+        context.fill_all(BLRgba32(0xff000000));
+        context.scale(SCALE);
+    }
+
+    void TearDown() override {
+        ttk::Pixels::set_scale(1.0);
+        context.end();
+    }
+
+    std::uint32_t at(const int x, const int y) {
+        context.flush(BL_CONTEXT_FLUSH_SYNC);
+
+        return pixels(image)[(static_cast<std::size_t>(y) * image.width()) + x];
+    }
+
+    // Window pixels in column `x` that are neither the ground nor fully `tone`.
+    int blended(const int x, const BLRgba32 tone) {
+        int count = 0;
+
+        for (int y = 0; y < image.height(); ++y) {
+            const std::uint32_t pixel = at(x, y);
+
+            count += pixel != 0xff000000U && pixel != tone.value ? 1 : 0;
+        }
+
+        return count;
+    }
+};
+
+TEST_F(ScaledPainter, NeighbouringFillsLeaveNoSeam) {
+    painter.fill({0.0, 0.0, 33.0, 20.0}, INK);
+    painter.fill({33.0, 0.0, 20.0, 20.0}, INK);
+
+    for (int x = 0; x < 79; ++x) {
+        EXPECT_EQ(at(x, 10), INK.value) << "at " << x;
+    }
+}
+
+TEST_F(ScaledPainter, HairlinesAreOneWholePixelWhereverTheySit) {
+    for (const double y : {11.0, 14.0, 17.0, 20.0}) {
+        painter.fill({0.0, y, 40.0, 1.0}, INK);
+    }
+
+    int lines = 0;
+    int run = 0;
+
+    for (int y = 0; y < image.height(); ++y) {
+        const std::uint32_t pixel = at(5, y);
+
+        ASSERT_TRUE(pixel == INK.value || pixel == 0xff000000U) << "a blended row at " << y;
+
+        run = pixel == INK.value ? run + 1 : 0;
+
+        if (run == 1) {
+            ++lines;
+        }
+
+        EXPECT_LE(run, 1) << "a line two pixels thick at " << y;
+    }
+
+    EXPECT_EQ(lines, 4);
+}
+
+TEST_F(ScaledPainter, OutlineSidesAreWholePixels) {
+    painter.outline({11.0, 11.0, 60.0, 40.0}, 6.0, 1.0, INK);
+
+    EXPECT_EQ(blended(static_cast<int>(std::round(11.0 * SCALE)) + 20, INK), 0) << "the top and bottom edges blend";
+}
+
+TEST_F(ScaledPainter, RoundAtTheDisplayScaleMatchesItInWindowPixels) {
+    painter.round({11.0, 7.0, 61.0, 41.0}, 6.0, INK);
+
+    const std::vector<std::uint32_t> scaled = (context.flush(BL_CONTEXT_FLUSH_SYNC), pixels(image));
+
+    context.reset_transform();
+    context.fill_all(BLRgba32(0xff000000));
+    ttk::Pixels::set_scale(1.0);
+
+    painter.round({17.0, 11.0, 91.0, 61.0}, 9.0, INK);
+    context.flush(BL_CONTEXT_FLUSH_SYNC);
+
+    EXPECT_EQ(pixels(image), scaled);
 }
 }

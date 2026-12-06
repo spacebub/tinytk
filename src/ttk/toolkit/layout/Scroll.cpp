@@ -9,12 +9,25 @@
 #include <algorithm>
 #include <cmath>
 
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Theme.h"
 #include "ttk/toolkit/Root.h"
 #include "ttk/toolkit/layout/Scroll.h"
 
 namespace ttk {
 namespace {
+// Offsets on whole pixels of the window, which at a display scale other than 1 are fractions of a logical pixel.
+double floor_to_pixels(const double offset) {
+    const double scale = Pixels::scale();
+
+    return std::floor(offset * scale) / scale;
+}
+
+double round_to_pixels(const double offset) {
+    const double scale = Pixels::scale();
+
+    return std::round(offset * scale) / scale;
+}
 
 constexpr double STEP = 52.0;
 constexpr double SHORTEST = 28.0;
@@ -42,7 +55,7 @@ bool Scroll::scrollable() const {
 }
 
 bool Scroll::at_end() const {
-    return _offset >= std::floor(std::max(0.0, _reach - _box.h)) - 1.0;
+    return _offset >= floor_to_pixels(std::max(0.0, _reach - _box.h)) - 1.0;
 }
 
 void Scroll::refit(Typeface &type, const double lost) {
@@ -86,15 +99,15 @@ void Scroll::scroll_to(const double offset) {
 }
 
 void Scroll::settle(const double offset) {
-    // Whole pixels: the content lands crisp, and a scroll is a move of what is on
-    // screen rather than a repaint of it.
-    const double wanted = std::round(std::clamp(offset, 0.0, std::floor(std::max(0.0, _reach - _box.h))));
+    // Whole pixels of the window: the content lands crisp, and a scroll is a move of
+    // what is on screen rather than a repaint of it.
+    const double wanted = round_to_pixels(std::clamp(offset, 0.0, floor_to_pixels(std::max(0.0, _reach - _box.h))));
 
     if (wanted == _offset) {
         return;
     }
 
-    const int dy = static_cast<int>(_offset - wanted);
+    const double dy = _offset - wanted;
 
     _offset = wanted;
 
@@ -110,7 +123,7 @@ void Scroll::settle(const double offset) {
 
     // What came into view, a row at each edge and the part column at each side for
     // a box off the pixel grid, and the bar, which did not move with the content.
-    const double bare = std::abs(static_cast<double>(dy));
+    const double bare = std::abs(dy);
     const double left = std::ceil(_box.x);
     const double right = std::floor(_box.x + _box.w);
 
@@ -129,7 +142,7 @@ void Scroll::settle(const double offset) {
 
 void Scroll::set_reach(const double reach) {
     _reach = reach;
-    _offset = std::clamp(_offset, 0.0, std::floor(std::max(0.0, _reach - _box.h)));
+    _offset = std::clamp(_offset, 0.0, floor_to_pixels(std::max(0.0, _reach - _box.h)));
 }
 
 void Scroll::reveal(const BLRect &wanted) {
@@ -154,7 +167,7 @@ void Scroll::arrange(Typeface &type) {
 
     // A content shorter than the view after a change would leave the offset past
     // the end.
-    _offset = std::clamp(_offset, 0.0, std::floor(std::max(0.0, _reach - _box.h)));
+    _offset = std::clamp(_offset, 0.0, floor_to_pixels(std::max(0.0, _reach - _box.h)));
 
     _content->place(BLRect{_box.x, _box.y - _offset, room, std::max(_reach, _box.h)}, type);
 }
@@ -190,7 +203,7 @@ bool Scroll::wheel(const double steps, const Pointer & /*at*/) {
         _glided = now();
     }
 
-    _goal = std::clamp(_goal - (steps * STEP), 0.0, std::floor(std::max(0.0, _reach - _box.h)));
+    _goal = std::clamp(_goal - (steps * STEP), 0.0, floor_to_pixels(std::max(0.0, _reach - _box.h)));
     wake();
 
     return true;

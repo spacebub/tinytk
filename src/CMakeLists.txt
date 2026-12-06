@@ -166,6 +166,8 @@ add_library(ttk_ui STATIC
         ttk/draw/Glyphs.h
         ttk/draw/Paint.cpp
         ttk/draw/Paint.h
+        ttk/draw/Pixels.cpp
+        ttk/draw/Pixels.h
         ttk/draw/Surface.cpp
         ttk/draw/Surface.h
         ttk/draw/Svg.cpp

@@ -11,6 +11,7 @@
 #include <cstring>
 
 #include "support/Canvas.h"
+#include "ttk/draw/Pixels.h"
 #include "ttk/toolkit/Compose.h"
 
 namespace tests {
@@ -50,10 +51,13 @@ Canvas::Canvas(const int width, const int height) : _root(fonts()), _width(width
 
 Canvas::~Canvas() {
     _surface.detach();
+
+    // The scale outlives the canvas, and the next case expects none.
+    ttk::Pixels::set_scale(1.0);
 }
 
 std::size_t Canvas::frame() {
-    const std::size_t painted = ttk::compose(_root, _surface);
+    const std::size_t painted = ttk::compose(_root, _surface, _scale);
 
     _surface.present();
 
@@ -73,18 +77,25 @@ std::size_t Canvas::full() {
     return frame();
 }
 
+void Canvas::set_scale(const double scale) {
+    _scale = scale;
+    _surface.attach(static_cast<int>(_width * scale), static_cast<int>(_height * scale));
+    _root.damage_all();
+}
+
 std::vector<std::uint32_t> Canvas::pixels() const {
     BLImageData data{};
-    std::vector<std::uint32_t> copy(static_cast<std::size_t>(_width) * static_cast<std::size_t>(_height));
+    const int wide = _surface.width();
+    std::vector<std::uint32_t> copy(static_cast<std::size_t>(wide) * static_cast<std::size_t>(_surface.height()));
 
     if (_surface.image().get_data(&data) != BL_SUCCESS) {
         return copy;
     }
 
-    for (int y = 0; y < _height; ++y) {
-        std::memcpy(copy.data() + (static_cast<std::ptrdiff_t>(y) * _width),
+    for (int y = 0; y < _surface.height(); ++y) {
+        std::memcpy(copy.data() + (static_cast<std::ptrdiff_t>(y) * wide),
                     static_cast<const std::uint8_t *>(data.pixel_data) + (static_cast<std::ptrdiff_t>(y) * data.stride),
-                    static_cast<std::size_t>(_width) * 4);
+                    static_cast<std::size_t>(wide) * 4);
     }
 
     return copy;
@@ -93,7 +104,8 @@ std::vector<std::uint32_t> Canvas::pixels() const {
 std::uint32_t Canvas::at(const int x, const int y) const {
     BLImageData data{};
 
-    if (x < 0 || y < 0 || x >= _width || y >= _height || _surface.image().get_data(&data) != BL_SUCCESS) {
+    if (x < 0 || y < 0 || x >= _surface.width() || y >= _surface.height()
+        || _surface.image().get_data(&data) != BL_SUCCESS) {
         return 0;
     }
 

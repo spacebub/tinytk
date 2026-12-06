@@ -12,6 +12,7 @@
 
 #include "support/Canvas.h"
 #include "support/Fixtures.h"
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Theme.h"
 #include "ttk/toolkit/Painter.h"
 
@@ -334,4 +335,93 @@ void Painter_panel(benchmark::State &state) {
 }
 
 BENCHMARK(Painter_panel);
+
+// The display scaled by the benchmark argument, in percent, while alive.
+class Scaled {
+public:
+    Scaled(Sheet &sheet, const benchmark::State &state) {
+        const double scale = static_cast<double>(state.range(0)) / 100.0;
+
+        ttk::Pixels::set_scale(scale);
+        sheet.canvas().context().scale(scale);
+    }
+
+    ~Scaled() { ttk::Pixels::set_scale(1.0); }
+
+    Scaled(const Scaled &) = delete;
+    Scaled &operator=(const Scaled &) = delete;
+    Scaled(Scaled &&) = delete;
+    Scaled &operator=(Scaled &&) = delete;
+};
+
+void Painter_scaled_fill(benchmark::State &state) {
+    Sheet sheet;
+    const Scaled scaled(sheet, state);
+
+    for ([[maybe_unused]] const auto step : state) {
+        sheet.painter().fill(BLRect{10, 10, 240, 42}, ttk::Theme::palette().surface);
+    }
+
+    sheet.flush();
+}
+
+BENCHMARK(Painter_scaled_fill)->Arg(150)->Arg(200);
+
+void Painter_scaled_round(benchmark::State &state) {
+    Sheet sheet;
+    const Scaled scaled(sheet, state);
+
+    for ([[maybe_unused]] const auto step : state) {
+        sheet.painter().round(BLRect{10, 10, 240, 42}, ttk::Theme::radius, ttk::Theme::palette().surface);
+    }
+
+    sheet.flush();
+}
+
+BENCHMARK(Painter_scaled_round)->Arg(150)->Arg(200);
+
+void Painter_scaled_outline_card(benchmark::State &state) {
+    Sheet sheet;
+    const Scaled scaled(sheet, state);
+
+    for ([[maybe_unused]] const auto step : state) {
+        sheet.painter().outline(BLRect{10, 10, 240, 180}, 8.0, 1.0, ttk::Theme::palette().border);
+    }
+
+    sheet.flush();
+}
+
+BENCHMARK(Painter_scaled_outline_card)->Arg(150)->Arg(200);
+
+void Painter_scaled_label(benchmark::State &state) {
+    Sheet sheet;
+    const Scaled scaled(sheet, state);
+
+    const BLFont &font = sheet.painter().font(ttk::Typeface::regular, ttk::Theme::fontBody);
+    const std::string run = "/games/doom/addons/Eviternity II RC1.wad";
+
+    for ([[maybe_unused]] const auto step : state) {
+        sheet.painter().label(font, BLRect{10, 10, 240, 24}, ttk::Align::Start, run, ttk::Theme::palette().text);
+    }
+
+    sheet.flush();
+}
+
+BENCHMARK(Painter_scaled_label)->Arg(150)->Arg(200);
+
+void Painter_scaled_paragraph(benchmark::State &state) {
+    Sheet sheet;
+    const Scaled scaled(sheet, state);
+
+    const BLFont &font = sheet.painter().font(ttk::Typeface::regular, ttk::Theme::fontBody);
+
+    for ([[maybe_unused]] const auto step : state) {
+        benchmark::DoNotOptimize(
+                sheet.painter().paragraph(font, BLRect{10, 10, 420, 300}, prose(), ttk::Theme::palette().text));
+    }
+
+    sheet.flush();
+}
+
+BENCHMARK(Painter_scaled_paragraph)->Arg(150)->Arg(200);
 }

@@ -6,11 +6,32 @@
  * Authors:
  *	spacebub <spacebubs@proton.me>
  */
+#include <cmath>
+
 #include "ttk/toolkit/Compose.h"
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Theme.h"
 
 namespace ttk {
-std::size_t compose(Root &root, Surface &surface) {
+namespace {
+BLRect to_pixels(const BLRect &region, const double scale) {
+    return BLRect{region.x * scale, region.y * scale, region.w * scale, region.h * scale};
+}
+
+// Every pixel the region touches, in the units the tree is laid out in.
+BLRectI to_units(const BLRectI &region, const double scale) {
+    const auto left = static_cast<int>(std::floor(region.x / scale));
+    const auto top = static_cast<int>(std::floor(region.y / scale));
+    const auto right = static_cast<int>(std::ceil((region.x + region.w) / scale));
+    const auto bottom = static_cast<int>(std::ceil((region.y + region.h) / scale));
+
+    return BLRectI{left, top, right - left, bottom - top};
+}
+}
+
+std::size_t compose(Root &root, Surface &surface, const double scale) {
+    Pixels::set_scale(scale);
+
     root.settle();
 
     // A frame repainted whole has no pixels worth moving.
@@ -19,12 +40,32 @@ std::size_t compose(Root &root, Surface &surface) {
     }
 
     for (const Root::Shift &moved : root.take_shifts()) {
-        surface.shift(moved.region, moved.dy);
+        const double dy = moved.dy * scale;
+        const double pixels = std::round(dy);
+
+        // The edges land where the clips of the tree snap them. A move off whole pixels is repainted instead.
+        if (std::abs(dy - pixels) < 1e-6) {
+            const auto edge = [scale](const int at) { return static_cast<int>(std::lround(at * scale)); };
+            const int left = edge(moved.region.x);
+            const int top = edge(moved.region.y);
+
+            surface.shift(BLRectI{left,
+                                  top,
+                                  edge(moved.region.x + moved.region.w) - left,
+                                  edge(moved.region.y + moved.region.h) - top},
+                          static_cast<int>(pixels));
+        } else {
+            surface.damage(to_pixels(BLRect{static_cast<double>(moved.region.x),
+                                            static_cast<double>(moved.region.y),
+                                            static_cast<double>(moved.region.w),
+                                            static_cast<double>(moved.region.h)},
+                                     scale));
+        }
     }
 
     // Root moved its own pending regions with the pixels, so they go in after the moves.
     for (const BLRect &region : root.take()) {
-        surface.damage(region);
+        surface.damage(to_pixels(region, scale));
     }
 
     if (!surface.dirty()) {
@@ -43,7 +84,11 @@ std::size_t compose(Root &root, Surface &surface) {
                                  static_cast<double>(region.h)},
                           Theme::palette().background);
 
-        root.paint(context, region);
+        if (scale != 1.0) {
+            context.scale(scale);
+        }
+
+        root.paint(context, scale == 1.0 ? region : to_units(region, scale));
 
         context.restore();
 

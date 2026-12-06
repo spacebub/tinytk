@@ -13,6 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Typeface.h"
 #include "ttk/toolkit/Painter.h"
 #include "ttk/util/Cache.h"
@@ -213,9 +214,13 @@ bool Painter::needed(const BLRect &box) const {
 }
 
 void Painter::fill(const BLRect &box, const BLRgba32 tone) const {
-    if (tone.a() != 0 && needed(box)) {
-        _context->fill_rect(box, tone);
+    if (tone.a() == 0 || !needed(box)) {
+        return;
     }
+
+    const Pixels::Window pixels{*_context};
+
+    _context->fill_rect(pixels.box(box), tone);
 }
 
 namespace {
@@ -310,17 +315,11 @@ bool on_whole_pixels(const BLContext &context) {
     return to.m00 == 1.0 && to.m11 == 1.0 && to.m01 == 0.0 && to.m10 == 0.0 && whole(to.m20) && whole(to.m21);
 }
 
-}
-
-void Painter::round(const BLRect &box, const double radius, const BLRgba32 tone) const {
-    if (tone.a() == 0 || !needed(box)) {
-        return;
-    }
-
+void fill_round(BLContext &context, BLPath &path, const BLRect &box, const double radius, const BLRgba32 tone) {
     const double corner = std::min(radius, std::min(box.w, box.h) / 2.0);
 
     if (corner <= 0.0) {
-        _context->fill_rect(box, tone);
+        context.fill_rect(box, tone);
 
         return;
     }
@@ -330,24 +329,25 @@ void Painter::round(const BLRect &box, const double radius, const BLRgba32 tone)
     const double bottom = std::floor(box.y + box.h - corner);
     const bool aligned = whole(box.x) && whole(box.y) && whole(box.w) && whole(box.h);
 
-    if (bottom - top < (aligned ? SIDE_ROWS : SIDE_ROWS_OFF_PIXELS) || !on_whole_pixels(*_context)) {
-        _context->fill_round_rect(box, corner, corner, tone);
+    if (bottom - top < (aligned ? SIDE_ROWS : SIDE_ROWS_OFF_PIXELS) || !on_whole_pixels(context)) {
+        context.fill_round_rect(box, corner, corner, tone);
 
         return;
     }
 
-    _ring.clear();
-    add_cap(_ring, box, box.y, 1.0, top - box.y, corner);
-    add_cap(_ring, box, box.y + box.h, -1.0, box.y + box.h - bottom, corner);
-    _context->fill_path(_ring, tone);
-    _context->fill_rect(BLRect{box.x, top, box.w, bottom - top}, tone);
+    path.clear();
+    add_cap(path, box, box.y, 1.0, top - box.y, corner);
+    add_cap(path, box, box.y + box.h, -1.0, box.y + box.h - bottom, corner);
+    context.fill_path(path, tone);
+    context.fill_rect(BLRect{box.x, top, box.w, bottom - top}, tone);
 }
 
-void Painter::outline(const BLRect &box, const double radius, const double width, const BLRgba32 tone) const {
-    if (box.w <= width * 2.0 || box.h <= width * 2.0 || width <= 0.0 || tone.a() == 0 || !needed(box)) {
-        return;
-    }
-
+void draw_outline(BLContext &context,
+                  BLPath &path,
+                  const BLRect &box,
+                  const double radius,
+                  const double width,
+                  const BLRgba32 tone) {
     const BLRect inset{box.x + (width / 2.0), box.y + (width / 2.0), box.w - width, box.h - width};
     const double corner = std::max(0.0, std::min(radius - (width / 2.0), std::min(inset.w, inset.h) / 2.0));
 
@@ -366,27 +366,54 @@ void Painter::outline(const BLRect &box, const double radius, const double width
 
     const bool aligned = whole(box.x) && whole(box.y) && whole(box.w) && whole(box.h) && whole(width);
 
-    _ring.clear();
+    path.clear();
 
-    if (bottom - top < (aligned ? SIDE_ROWS : SIDE_ROWS_OFF_PIXELS) || !on_whole_pixels(*_context)) {
-        _ring.add_round_rect(BLRoundRect(box.x, box.y, box.w, box.h, ring.outer, ring.outer));
-        _ring.add_round_rect(BLRoundRect(box.x + width,
-                                         box.y + width,
-                                         box.w - (width * 2.0),
-                                         box.h - (width * 2.0),
-                                         ring.inner,
-                                         ring.inner),
-                             BL_GEOMETRY_DIRECTION_CCW);
-        _context->fill_path(_ring, tone);
+    if (bottom - top < (aligned ? SIDE_ROWS : SIDE_ROWS_OFF_PIXELS) || !on_whole_pixels(context)) {
+        path.add_round_rect(BLRoundRect(box.x, box.y, box.w, box.h, ring.outer, ring.outer));
+        path.add_round_rect(BLRoundRect(box.x + width,
+                                        box.y + width,
+                                        box.w - (width * 2.0),
+                                        box.h - (width * 2.0),
+                                        ring.inner,
+                                        ring.inner),
+                            BL_GEOMETRY_DIRECTION_CCW);
+        context.fill_path(path, tone);
 
         return;
     }
 
-    add_band(_ring, box, box.y, 1.0, top - box.y, ring);
-    add_band(_ring, box, box.y + box.h, -1.0, box.y + box.h - bottom, ring);
-    _context->fill_path(_ring, tone);
-    _context->fill_rect(BLRect{box.x, top, width, bottom - top}, tone);
-    _context->fill_rect(BLRect{box.x + box.w - width, top, width, bottom - top}, tone);
+    add_band(path, box, box.y, 1.0, top - box.y, ring);
+    add_band(path, box, box.y + box.h, -1.0, box.y + box.h - bottom, ring);
+    context.fill_path(path, tone);
+    context.fill_rect(BLRect{box.x, top, width, bottom - top}, tone);
+    context.fill_rect(BLRect{box.x + box.w - width, top, width, bottom - top}, tone);
+}
+
+}
+
+void Painter::round(const BLRect &box, const double radius, const BLRgba32 tone) const {
+    if (tone.a() == 0 || !needed(box)) {
+        return;
+    }
+
+    // In window pixels, where the rows that bend can be told from the straight ones.
+    const Pixels::Window pixels{*_context};
+
+    fill_round(*_context, _ring, pixels.box(box), radius * pixels.factor(), tone);
+}
+
+void Painter::outline(const BLRect &box, const double radius, const double width, const BLRgba32 tone) const {
+    if (box.w <= width * 2.0 || box.h <= width * 2.0 || width <= 0.0 || tone.a() == 0 || !needed(box)) {
+        return;
+    }
+
+    const Pixels::Window pixels{*_context};
+    const double line = pixels.line(width);
+    const BLRect ring = pixels.box(box);
+
+    if (ring.w > line * 2.0 && ring.h > line * 2.0) {
+        draw_outline(*_context, _ring, ring, radius * pixels.factor(), line, tone);
+    }
 }
 
 void Painter::circle(const BLPoint centre, const double radius, const BLRgba32 tone) const {
@@ -552,7 +579,15 @@ void Painter::push(const BLRect &box) const {
     // which any odd window width gives, leaves a fractional clip that a blit of
     // a sprite through it lands skewed against.
     _context->save();
-    _context->clip_to_rect(_clip);
+
+    if (const Pixels::Window pixels{*_context}) {
+        _context->clip_to_rect(pixels.box(BLRect{static_cast<double>(_clip.x),
+                                                 static_cast<double>(_clip.y),
+                                                 static_cast<double>(_clip.w),
+                                                 static_cast<double>(_clip.h)}));
+    } else {
+        _context->clip_to_rect(_clip);
+    }
 }
 
 void Painter::pop() const {

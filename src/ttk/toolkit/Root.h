@@ -121,8 +121,9 @@ public:
     struct Shift {
         //! Rectangle of pixels to move, rounded inward to whole pixels.
         BLRectI region;
-        //! Vertical distance in pixels, positive downward.
-        int dy;
+        //! Vertical distance in pixels, positive downward. Whole pixels of the window, which at a display scale
+        //! other than 1 can be a fraction of a logical pixel.
+        double dy;
     };
 
     //! Asks for the pixels of `region` to be moved by `dy` pixels vertically instead of being repainted, and
@@ -131,7 +132,7 @@ public:
     //! Refused when any ancestor of `who` clips its children, or when a visible child of a layer above the one
     //! holding `who` draws over `region`. The caller still damages what the move leaves uncovered, and repaints
     //! everything itself when refused.
-    bool shift(const Widget *who, const BLRect &region, int dy);
+    bool shift(const Widget *who, const BLRect &region, double dy);
 
     //! Returns the moves accepted by \ref shift() since the last call and clears them.
     //!

@@ -31,6 +31,8 @@ namespace ttk {
 //! One face is loaded per weight and glyphs are filled by Blend2D without hinting or fallback fonts. All sizes
 //! and positions are in pixels. A run is shaped once and kept, keyed by its font's address and its text, and
 //! drawn from a coverage mask made on its first draw whenever the context only translates by whole pixels.
+//! On a context at the display scale, see \ref Pixels, a run is drawn in window pixels by the same face at the
+//! scaled size, so it lands on whole pixels there and keeps its masks.
 //! Every method that takes a `font` expects one returned by \ref at() of the same typeface.
 class Typeface {
 public:
@@ -259,6 +261,9 @@ private:
 
     void lay(BLContext &context, const BLFont &font, Shaped &made, BLPoint origin, BLRgba32 tone);
 
+    // The font of the face of `font` at `scale` times its size, for drawing in window pixels.
+    const BLFont &scaled(const BLFont &font, double scale);
+
     std::map<int, BLFontFace> _faces;
     std::map<long long, BLFont> _fonts;
 
@@ -294,6 +299,11 @@ private:
     std::vector<BLBoxI> _bounds;
 
     Cache::RunMap<Row> _rows;
+
+    // By the address of the logical font, at the scale they were made for.
+    std::unordered_map<std::uintptr_t, const BLFont *> _scaled;
+    double _scaledAt = 1.0;
+    std::vector<Band> _bands;
 };
 }
 
