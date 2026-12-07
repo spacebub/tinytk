@@ -153,7 +153,7 @@ public:
     void text(const BLFont &font, BLPoint top, std::string_view run, BLRgba32 tone) const;
 
     //! Returns the baseline that centres the capitals of `font` in `box`, as \ref label() and \ref row() set text.
-    //! See \ref Typeface::baseline().
+    //! It lies on a whole pixel of the window. See \ref Typeface::baseline().
     double baseline(const BLFont &font, const BLRect &box) const;
 
     //! Draws `run` on one line vertically centred in `box` and placed across it by `align`.

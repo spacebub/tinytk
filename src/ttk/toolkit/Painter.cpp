@@ -461,7 +461,8 @@ void Painter::text(const BLFont &font, const BLPoint top, const std::string_view
 }
 
 double Painter::baseline(const BLFont &font, const BLRect &box) const {
-    return _type.baseline(font, box.y + (box.h / 2.0));
+    // On a whole pixel of the window, so what sits on it moves with a scroll by exactly the rows the scroll blits.
+    return Pixels::nearest(box.y + (box.h / 2.0) + (static_cast<double>(_type.caps(font)) / 2.0));
 }
 
 void Painter::label(const BLFont &font,

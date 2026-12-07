@@ -127,4 +127,25 @@ TEST_F(Grid, ALineKeepsTheWholePixelsItCovers) {
     EXPECT_DOUBLE_EQ(window.line(2.0), 3.0);
     EXPECT_DOUBLE_EQ(window.line(0.5), 0.75);
 }
+
+// A row 9 below a view at 146 scrolled by 28 window pixels is 136.33333333333331, which maps to 204.49999999999997
+// rather than 204.5.
+TEST_F(Grid, AScrolledHalfPixelKeepsItsRounding) {
+    ttk::Pixels::set_scale(1.5);
+    context.scale(1.5);
+
+    const double scrolled = (146.0 - (28.0 / 1.5)) + 9.0;
+    const ttk::Pixels::Window window(context);
+
+    EXPECT_EQ(window.point(BLPoint{0.0, scrolled}).y, 204.5);
+    EXPECT_EQ(window.box(BLRect{0.0, scrolled, 10.0, 21.0}).y, 205.0);
+}
+
+TEST_F(Grid, NearestLandsOnAWholeWindowPixel) {
+    ttk::Pixels::set_scale(1.5);
+
+    EXPECT_DOUBLE_EQ(ttk::Pixels::nearest((146.0 - (28.0 / 1.5)) + 9.0) * 1.5, 205.0);
+    EXPECT_DOUBLE_EQ(ttk::Pixels::nearest(10.2) * 1.5, 15.0);
+    EXPECT_DOUBLE_EQ(ttk::Pixels::nearest(10.4) * 1.5, 16.0);
+}
 }

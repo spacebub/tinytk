@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Pixels::nearest` moves a position to the nearest whole pixel of the window, for a widget that places a
+  sheet or a glyph itself
+
+### Fixed
+
+- At a fractional display scale, text, lines and glyphs in a scrolled view no longer land one pixel off
+  in the rows a scroll uncovers
+- `Painter::baseline` gives the baseline `label()` and `row()` draw on at a fractional display scale
+
 ## 1.23.0 - 2026-12-07
 
 ### Added

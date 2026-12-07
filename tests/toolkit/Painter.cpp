@@ -1309,6 +1309,20 @@ TEST_F(ScaledPainter, HairlinesAreOneWholePixelWhereverTheySit) {
     EXPECT_EQ(lines, 4);
 }
 
+// A scroll blits by whole window pixels, so what sits on the baseline has to move by exactly as many.
+TEST_F(ScaledPainter, ABaselineMovesWithAScrollByWholeWindowPixels) {
+    const BLFont &font = painter.font(400, 14.0F);
+    const double still = painter.baseline(font, {10.0, 155.0, 100.0, 21.0}) * SCALE;
+
+    EXPECT_NEAR(still, std::round(still), 1e-9);
+
+    for (int rows = 1; rows < 40; ++rows) {
+        const double y = (146.0 - (rows / SCALE)) + 9.0;
+
+        EXPECT_NEAR(painter.baseline(font, {10.0, y, 100.0, 21.0}) * SCALE, still - rows, 1e-9) << "scrolled " << rows;
+    }
+}
+
 TEST_F(ScaledPainter, OutlineSidesAreWholePixels) {
     painter.outline({11.0, 11.0, 60.0, 40.0}, 6.0, 1.0, INK);
 

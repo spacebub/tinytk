@@ -12,6 +12,12 @@
 
 namespace ttk::Pixels {
 namespace {
+// `at` window pixels without the noise of binary fractions. A scroll offset such as 26/3 is not exact, and an edge
+// on a half pixel would round up in one frame and down in the next.
+double exact(const double at) {
+    return std::round(at * 4096.0) / 4096.0;
+}
+
 bool on_grid(const BLMatrix2D &at, const double scale) {
     return at.m00 == scale && at.m11 == scale && at.m01 == 0.0 && at.m10 == 0.0;
 }
@@ -21,9 +27,9 @@ void snap_side(double &from, double &size) {
         return;
     }
 
-    const double near = std::round(from);
+    const double near = std::round(exact(from));
 
-    size = size < 3.0 ? std::floor(size) : std::round(from + size) - near;
+    size = size < 3.0 ? std::floor(exact(size)) : std::round(exact(from + size)) - near;
     from = near;
 }
 
@@ -37,6 +43,12 @@ BLRect to_window(const BLMatrix2D &at, const BLRect &box) {
 }
 }
 
+double nearest(const double at) {
+    const double scale = Pixels::scale();
+
+    return std::floor(exact(at * scale) + 0.5) / scale;
+}
+
 void Window::enter() {
     _on = on_grid(_context.final_transform(), Pixels::scale());
 
@@ -48,7 +60,7 @@ void Window::enter() {
 }
 
 BLPoint Window::point(const BLPoint point) const {
-    return BLPoint{(point.x * _at.m00) + _at.m20, (point.y * _at.m11) + _at.m21};
+    return BLPoint{exact((point.x * _at.m00) + _at.m20), exact((point.y * _at.m11) + _at.m21)};
 }
 
 BLRect Window::box(const BLRect &box) const {

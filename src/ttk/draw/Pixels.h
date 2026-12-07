@@ -32,13 +32,19 @@ inline void set_scale(const double scale) {
     return detail::display.load(std::memory_order_relaxed);
 }
 
+//! Returns `at` logical pixels moved to the nearest whole pixel of the window at the display scale.
+//!
+//! A position a scroll moved by whole window pixels keeps the same rounding, as the noise of binary fractions is
+//! dropped first. Use it for a position a widget rounds itself, such as the corner of a sheet it blits.
+[[nodiscard]] double nearest(double at);
+
 //! While alive, makes a context that is on the grid at a scale other than 1 draw in pixels of the window.
 //!
 //! A context is on the grid while its transform is the display scale and a translation, as for any widget in a
 //! frame. Anything else, such as a dialog growing into place, draws as it is transformed.
 //! The transform is set to the identity and put back by the destructor. Convert what is drawn meanwhile with the
 //! methods here. A context off the grid is left alone, the guard tests false, and the methods return what they
-//! are given, so a caller draws the same way either way.
+//! are given, give or take the noise \ref point() drops, so a caller draws the same way either way.
 class Window {
 public:
     // Inline, so the guard costs a load and a compare where the display is not scaled.
@@ -69,7 +75,7 @@ public:
     //! an offscreen context to draw a sheet that lands on the same pixels.
     [[nodiscard]] const BLMatrix2D &transform() const { return _at; }
 
-    //! Returns `point` in window pixels, as the transform placed it.
+    //! Returns `point` in window pixels, as the transform placed it, without the noise of binary fractions.
     [[nodiscard]] BLPoint point(BLPoint point) const;
 
     //! Returns `box` in window pixels, with its edges on whole pixels.
