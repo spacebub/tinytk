@@ -1018,6 +1018,22 @@ TEST(Scroll, ViewOffTheRowGridAtAFractionalScaleMatchesAFullRepaint) {
     }
 }
 
+// A move of 13 window rows is not whole in logical pixels, so the strip it uncovers has to reach the rows blitted.
+TEST(Scroll, ViewOffTheRowGridAtOneAndAHalfScrollsMatchAFullRepaint) {
+    tests::Canvas canvas;
+
+    canvas.set_scale(1.5);
+
+    const Mounted mounted = floating(canvas, {20, 30.29, 300, 150.5772}, 1000.0);
+
+    for (const int rows : {13, 26, 39, 52, 39, 26, 13, 0}) {
+        mounted.scroll->scroll_to(rows / 1.5);
+        canvas.frame();
+
+        EXPECT_TRUE(canvas.matches_full()) << "at " << rows << " rows";
+    }
+}
+
 TEST(Scroll, FractionalViewShiftsOnlyWholePixels) {
     tests::Canvas canvas;
     const Mounted mounted = floating(canvas, {20.5, 30.25, 300, 150}, 1000.0);

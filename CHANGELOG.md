@@ -12,6 +12,8 @@
 - At a fractional display scale, text, lines and glyphs in a scrolled view no longer land one pixel off
   in the rows a scroll uncovers
 - `Painter::baseline` gives the baseline `label()` and `row()` draw on at a fractional display scale
+- At a fractional display scale, a scrolled view off the pixel grid no longer leaves a stale row of pixels
+  next to the strip a scroll uncovers
 
 ## 1.23.0 - 2026-12-07
 

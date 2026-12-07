@@ -124,12 +124,15 @@ void Scroll::settle(const double offset) {
 
     // What came into view, a row at each edge and the part column at each side for
     // a box off the pixel grid, and the bar, which did not move with the content.
+    // The strips run from the rows Root::shift moved, which are whole and inside the box.
     const double bare = std::abs(dy);
     const double left = std::ceil(_box.x);
     const double right = std::floor(_box.x + _box.w);
+    const double top = std::ceil(_box.y) + (dy > 0 ? bare : 1.0);
+    const double bottom = std::floor(_box.y + _box.h) - (dy < 0 ? bare : 1.0);
 
-    invalidate(BLRect{_box.x, _box.y, _box.w, dy > 0 ? bare : 1.0});
-    invalidate(BLRect{_box.x, _box.y + _box.h - (dy < 0 ? bare : 1.0), _box.w, dy < 0 ? bare : 1.0});
+    invalidate(BLRect{_box.x, _box.y, _box.w, top - _box.y});
+    invalidate(BLRect{_box.x, bottom, _box.w, _box.y + _box.h - bottom});
     invalidate(lane());
 
     if (left > _box.x) {
