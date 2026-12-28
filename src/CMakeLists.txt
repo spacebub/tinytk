@@ -105,7 +105,7 @@ set(SDL_OFFSCREEN ${TTK_OFFSCREEN} CACHE BOOL "" FORCE)
 # A Wayland window has no framebuffer without wl_shm, so SDL is left on X11 instead.
 set(SDL_WAYLAND ${TTK_WLSHM} CACHE BOOL "" FORCE)
 
-set(TTK_SDL_VERSION release-3.4.20)
+set(TTK_SDL_VERSION release-3.4.22)
 
 ttk_cache_source(SDL3 https://github.com/libsdl-org/SDL.git ${TTK_SDL_VERSION})
 
@@ -126,7 +126,7 @@ FetchContent_MakeAvailable(SDL3)
 
 # Blend2D bundles asmjit rather than linking one, so this populates the source and
 # stops. A SOURCE_SUBDIR holding no CMakeLists.txt is the documented way to say so.
-set(TTK_ASMJIT_VERSION e24347521858616d2d070375ad0d52512e6e44ba)
+set(TTK_ASMJIT_VERSION dffe1b42b876b15014b0c4b5fb54b125e331ebdb)
 
 ttk_cache_source(asmjit https://github.com/asmjit/asmjit.git ${TTK_ASMJIT_VERSION})
 
