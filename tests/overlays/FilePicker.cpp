@@ -600,6 +600,51 @@ TEST_F(Picker, MarkAllTakesFoldersWhenTheyCanBeChosen) {
     EXPECT_EQ(state().markedFolders, 4);
 }
 
+TEST_F(Picker, ARefusedFileIsListedWithItsReasonAndNeverMarked) {
+    const auto refuse = [](const std::string_view name) { return std::string(name == "b.txt" ? "unsupported" : ""); };
+
+    picker.open("Pick", {"*.txt"}, false, false, true, "here", record(), {}, {}, refuse);
+
+    ASSERT_EQ(names(picker), texts());
+
+    for (const ttk::FilePicker::Row &row : state().entries) {
+        EXPECT_EQ(row.refused, row.name == "b.txt" ? "unsupported" : "") << row.name;
+    }
+
+    click("b.txt");
+    EXPECT_TRUE(marked(picker).empty());
+
+    click("A.TXT");
+    click("file2.txt", false, true);
+    EXPECT_EQ(marked(picker), (Names{"A.TXT", "file2.txt"}));
+
+    picker.mark_all();
+    EXPECT_EQ(marked(picker), (Names{"A.TXT", "file2.txt", "file10.txt"}));
+
+    picker.go(at("dir2"));
+    picker.go(root);
+    EXPECT_EQ(marked(picker), (Names{"A.TXT", "file2.txt", "file10.txt"}));
+
+    picker.typed(at("b.txt"));
+    EXPECT_TRUE(chosen.empty());
+    EXPECT_EQ(warned(), "b.txt cannot be picked here: unsupported.");
+
+    picker.choose_marked();
+    ASSERT_EQ(chosen.size(), 1U);
+    EXPECT_EQ(chosen[0], (Names{at("A.TXT"), at("file2.txt"), at("file10.txt")}));
+}
+
+TEST_F(Picker, ARefusalEndsWithThePickItCameWith) {
+    picker.open("Pick", {"*.txt"}, false, false, true, "here", record(), {}, {}, [](std::string_view) {
+        return std::string("unsupported");
+    });
+    picker.dismiss();
+    open();
+
+    click("b.txt");
+    EXPECT_EQ(marked(picker), (Names{"b.txt"}));
+}
+
 TEST_F(Picker, KeysActAsAPlainClickInASinglePick) {
     open();
     click("b.txt");

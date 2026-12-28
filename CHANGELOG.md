@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `FilePicker::open` takes a function that can refuse a listed file with a short reason. The file stays in the
+  listing, grayed out beside the reason, and cannot be marked
+
 ## 1.24.0 - 2026-12-07
 
 ### Added

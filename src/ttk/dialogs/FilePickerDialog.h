@@ -135,7 +135,7 @@ private:
 
                 if (entry.marked) {
                     painter.round(lit, Theme::radiusSmall - 2.0, palette.accentSoft);
-                } else if (std::cmp_equal(index, _over)) {
+                } else if (std::cmp_equal(index, _over) && entry.refused.empty()) {
                     painter.round(lit, Theme::radiusSmall - 2.0, palette.hover);
                 }
 
@@ -147,13 +147,29 @@ private:
                              1.2F,
                              entry.directory ? palette.accent : palette.faint);
 
+                double room = line.w - 70.0;
+
+                if (!entry.refused.empty()) {
+                    const BLFont &tiny = painter.font(600, Theme::fontTiny);
+                    const double said = painter.width(tiny, entry.refused);
+
+                    painter.label(tiny,
+                                  BLRect{line.x + line.w - 16.0 - said, line.y, said, line.h},
+                                  Align::Start,
+                                  entry.refused,
+                                  palette.faint);
+
+                    room -= said;
+                }
+
                 painter.label(painter.font(Typeface::pick(entry.marked ? 600 : 400, true), Theme::fontBody),
-                              BLRect{line.x + 10.0 + side + 9.0, line.y, line.w - 70.0, line.h},
+                              BLRect{line.x + 10.0 + side + 9.0, line.y, room, line.h},
                               Align::Start,
                               entry.name,
-                              entry.marked   ? palette.accent
-                              : entry.hidden ? palette.muted
-                                             : palette.text);
+                              entry.marked             ? palette.accent
+                              : !entry.refused.empty() ? palette.faint
+                              : entry.hidden           ? palette.muted
+                                                       : palette.text);
 
                 if (entry.marked) {
                     const double tick = Glyphs::span(1.2F);
@@ -195,8 +211,13 @@ private:
             return true;
         }
 
-        [[nodiscard]] Cursor cursor_at(const double x, const double /*y*/) const override {
-            return over_lane(x) ? Cursor::Default : Cursor::Pointer;
+        [[nodiscard]] Cursor cursor_at(const double x, const double y) const override {
+            const std::vector<FilePicker::Row> &entries = _sheet->_picker.state().entries;
+            const int row = row_at(y);
+            const bool refused = row >= 0 && std::cmp_less(row, entries.size())
+                                 && !entries[static_cast<size_t>(row)].refused.empty();
+
+            return over_lane(x) || refused ? Cursor::Default : Cursor::Pointer;
         }
 
         void hover(const Pointer &at) override {

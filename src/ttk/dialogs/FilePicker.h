@@ -40,6 +40,8 @@ public:
         bool hidden = false;
         //! Whether the entry's path is marked.
         bool marked = false;
+        //! Why the file cannot be marked, as \ref FilePicker::Refuse said. Empty for an entry that was not refused.
+        std::string refused;
 
         //! Tests whether two rows are equal in every field.
         bool operator==(const Row &) const = default;
@@ -112,6 +114,9 @@ public:
     //! Callback that receives the chosen `paths` and whether the option checkbox was ticked.
     using Chosen = std::function<void(const std::vector<std::string> &paths, bool option)>;
 
+    //! Says in a word or two why the file `name` cannot be picked, or returns an empty string when it can.
+    using Refuse = std::function<std::string(std::string_view name)>;
+
     //! Creates a picker that reports problems, such as a path that does not exist, as warnings through
     //! `notifier`, which must not be null and must outlive the picker.
     explicit FilePicker(Notifier *notifier);
@@ -160,7 +165,8 @@ public:
     //! `folders` lets folders be marked and chosen as well as entered, and `multiple` allows several marks.
     //! A non-empty `option` adds a checkbox with that label and `optionHint` as its tooltip. `chosen` is
     //! called once with the result, and never when the picker is dismissed. The directory the choice is made
-    //! in is remembered under `remember`.
+    //! in is remembered under `remember`. `refuse` is asked about every listed file: one it gives a reason for
+    //! stays in the listing, grayed out beside that reason, and cannot be marked.
     void open(const std::string &title,
               const std::vector<std::string> &filters,
               bool directories,
@@ -169,7 +175,8 @@ public:
               const std::string &remember,
               Chosen chosen,
               const std::string &option = {},
-              const std::string &optionHint = {});
+              const std::string &optionHint = {},
+              Refuse refuse = {});
 
     //! Tests whether a file named `name` passes `filters` as \ref open() reads them, so files that arrive another
     //! way, such as a drop, can be held to the same kinds.
@@ -224,8 +231,8 @@ public:
     //! other directories stay. When only one path can be marked, the keys do nothing: the click marks the entry
     //! alone, or clears its mark when it was marked.
     //!
-    //! Files can be marked, and directories too when folders can be chosen. Does nothing for a `row` that cannot
-    //! be marked.
+    //! Files that were not refused can be marked, and directories too when folders can be chosen. Does nothing
+    //! for a `row` that cannot be marked.
     void click(int row, bool ctrl, bool shift);
 
     //! Marks every entry of the listing that can be marked, as \ref click() describes, and keeps the marks made
@@ -244,7 +251,8 @@ public:
     //!
     //! `~` stands for the home directory and a relative path is taken from the working directory. A directory
     //! is listed. A file is chosen, or when saving its directory is listed and its name offered, unless a
-    //! directory is being picked. Anything else is reported as a warning. An empty `path` only ends typing.
+    //! directory is being picked. Anything else, a refused file too, is reported as a warning. An empty `path`
+    //! only ends typing.
     void typed(const std::string &path);
 
     //! Ends typing a path when the user is typing one. Otherwise closes the picker and clears the marks
@@ -290,6 +298,7 @@ private:
 
     Notifier *_notifier;
     Chosen _chosen;
+    Refuse _refuse;
     std::string _remember;
     Memory _memory;
     std::map<std::string, std::string> _remembered;
@@ -316,19 +325,19 @@ private:
     std::vector<std::string> _marked;
     int _markedFolders = 0;
     Selection _selection;
-    // The entry that _selection counts as row 0. Entries above it cannot be marked.
-    size_t _first = 0;
-
     struct Entry {
         std::string name;
         std::string path;
         bool directory{false};
         bool hidden{false};
+        std::string refused;
 
         std::string key;
     };
 
     std::vector<Entry> _entries;
+    // The entries that can be marked, by their place in _entries. _selection counts these.
+    std::vector<size_t> _markable;
 };
 }
 

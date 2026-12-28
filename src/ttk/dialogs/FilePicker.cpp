@@ -127,8 +127,10 @@ void FilePicker::open(const std::string &title,
                       const std::string &remember,
                       Chosen chosen,
                       const std::string &option,
-                      const std::string &optionHint) {
+                      const std::string &optionHint,
+                      Refuse refuse) {
     _saving = false;
+    _refuse = std::move(refuse);
     start(title, filters, directories, folders, multiple, remember, std::move(chosen), option, optionHint);
     suggest("");
 }
@@ -139,6 +141,7 @@ void FilePicker::open_save(const std::string &title,
                            const std::string &name,
                            Chosen chosen) {
     _saving = true;
+    _refuse = {};
     start(title, filters, false, false, false, remember, std::move(chosen), "", "");
     suggest(name);
 }
@@ -181,7 +184,7 @@ void FilePicker::choose_marked() {
     paths.reserve(_marked.size() + _selection.count());
     paths.insert(paths.end(), _marked.begin(), _marked.end());
     _selection.each(
-            [this, &paths](const int row) { paths.push_back(_entries[_first + static_cast<size_t>(row)].path); });
+            [this, &paths](const int row) { paths.push_back(_entries[_markable[static_cast<size_t>(row)]].path); });
 
     choose(paths);
 }
@@ -307,6 +310,7 @@ void FilePicker::show_drives() {
                 .path = drive,
                 .directory = true,
                 .hidden = false,
+                .refused = {},
                 .key = drive,
         });
     }
@@ -394,12 +398,14 @@ void FilePicker::walk() {
                 .path = Format::from_path(path),
                 .directory = step->is_directory(asked),
                 .hidden = aside,
+                .refused = {},
                 .key = std::move(key),
         };
 
         if (entry.directory) {
             directories.push_back(std::move(entry));
         } else if (!_directories && wanted(entry.key)) {
+            entry.refused = _refuse ? _refuse(entry.name) : std::string();
             files.push_back(std::move(entry));
         }
     }
@@ -417,7 +423,7 @@ void FilePicker::walk() {
 
 void FilePicker::stash() {
     _selection.each([this](const int row) {
-        const Entry &entry = _entries[_first + static_cast<size_t>(row)];
+        const Entry &entry = _entries[_markable[static_cast<size_t>(row)]];
 
         _marked.push_back(entry.path);
         _markedFolders += entry.directory ? 1 : 0;
@@ -425,14 +431,23 @@ void FilePicker::stash() {
 }
 
 void FilePicker::restore() {
-    _first = _state.folders ? 0 : static_cast<size_t>(std::ranges::count_if(_entries, &Entry::directory));
-    _selection.reset(_entries.size() - _first);
+    _markable.clear();
 
-    for (size_t index = _first; index < _entries.size() && !_marked.empty(); ++index) {
-        if (const auto found = std::ranges::find(_marked, _entries[index].path); found != _marked.end()) {
+    for (size_t index = 0; index < _entries.size(); ++index) {
+        if (_entries[index].directory ? _state.folders : _entries[index].refused.empty()) {
+            _markable.push_back(index);
+        }
+    }
+
+    _selection.reset(_markable.size());
+
+    for (size_t row = 0; row < _markable.size() && !_marked.empty(); ++row) {
+        const Entry &entry = _entries[_markable[row]];
+
+        if (const auto found = std::ranges::find(_marked, entry.path); found != _marked.end()) {
             _marked.erase(found);
-            _markedFolders -= _entries[index].directory ? 1 : 0;
-            _selection.set(static_cast<int>(index - _first), true);
+            _markedFolders -= entry.directory ? 1 : 0;
+            _selection.set(static_cast<int>(row), true);
         }
     }
 }
@@ -448,11 +463,13 @@ void FilePicker::mark(const std::string &path) {
 }
 
 void FilePicker::click(const int row, const bool ctrl, const bool shift) {
-    const int at = row - static_cast<int>(_first);
+    const auto found = std::ranges::lower_bound(_markable, static_cast<size_t>(std::max(row, 0)));
 
-    if (at < 0 || std::cmp_greater_equal(at, _selection.size())) {
+    if (row < 0 || found == _markable.end() || std::cmp_not_equal(*found, row)) {
         return;
     }
+
+    const auto at = static_cast<int>(found - _markable.begin());
 
     if (!_multiple) {
         const bool was = _selection.selected(at);
@@ -582,6 +599,12 @@ void FilePicker::typed(const std::string &path) {
             return;
         }
 
+        if (const std::string why = _refuse ? _refuse(file.filename().string()) : std::string(); !why.empty()) {
+            _notifier->warning(file.filename().string() + " cannot be picked here: " + why + ".");
+
+            return;
+        }
+
         choose({wanted});
 
         return;
@@ -617,10 +640,14 @@ void FilePicker::push() {
     rows.reserve(_entries.size());
 
     int folders = _markedFolders;
+    size_t next = 0;
 
     for (size_t index = 0; index < _entries.size(); ++index) {
         const Entry &entry = _entries[index];
-        const bool marked = index >= _first && _selection.selected(static_cast<int>(index - _first));
+        const bool markable = next < _markable.size() && _markable[next] == index;
+        const bool marked = markable && _selection.selected(static_cast<int>(next));
+
+        next += markable ? 1 : 0;
 
         folders += marked && entry.directory ? 1 : 0;
 
@@ -630,6 +657,7 @@ void FilePicker::push() {
                 .directory = entry.directory,
                 .hidden = entry.hidden,
                 .marked = marked,
+                .refused = entry.refused,
         });
     }
 
