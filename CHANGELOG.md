@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.25.0 - 2026-12-28
 
 ### Added
 
@@ -9,7 +9,7 @@
 
 ### Changed
 
-- SDL 3.4.20 to 3.4.22, and asmjit to its latest commit
+- Bumped SDL 3.4.20 to 3.4.22, and asmjit to its latest commit
 
 ## 1.24.0 - 2026-12-07
 
