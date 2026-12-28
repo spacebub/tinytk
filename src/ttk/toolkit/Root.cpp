@@ -121,11 +121,18 @@ void Root::lay_out(const bool repaint) {
 
     _reflowing = !repaint;
 
-    _page.attach(this);
+    // Whatever joined the tree or changed the theme asked for the whole window.
+    if (repaint) {
+        _page.attach(this);
+    }
+
     _page.place(window, _type);
 
     for (Page &over : _layers) {
-        over.attach(this);
+        if (repaint) {
+            over.attach(this);
+        }
+
         over.place(window, _type);
     }
 
@@ -226,11 +233,22 @@ bool Root::shift(const Widget *who, const BLRect &region, const double dy) {
     for (const Widget *up = who->parent(); up != nullptr; up = up->parent()) {
         BLRect limit{};
 
-        if (up->clips(limit)) {
+        if (up->clips(limit)
+            && (region.x < limit.x || region.y < limit.y || region.x + region.w > limit.x + limit.w
+                || region.y + region.h > limit.y + limit.h)) {
             return false;
         }
 
         top = up;
+    }
+
+    // The ring stays where it is while the pixels under it move.
+    if (_focusShown && _focused != nullptr && !_focused->paints_focus()) {
+        for (const Widget *up = who; up != nullptr; up = up->parent()) {
+            if (up == _focused) {
+                return false;
+            }
+        }
     }
 
     size_t above = 0;

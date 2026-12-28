@@ -7,9 +7,11 @@
  *	spacebub <spacebubs@proton.me>
  */
 #include <algorithm>
+#include <cmath>
 #include <ranges>
 #include <typeinfo>
 
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Theme.h"
 #include "ttk/toolkit/Root.h"
 #include "ttk/toolkit/Widget.h"
@@ -168,8 +170,12 @@ double Widget::natural_height(Typeface &type, const double width) {
 // A plain widget stacks its children on itself. Only a layout gives them places of
 // their own.
 void Widget::arrange(Typeface &type) {
+    const bool sliding = _root != nullptr && _root->reflowing();
+
     for (const Ptr &child : _children) {
-        child->place(_box, type);
+        if (child->visible() || !sliding) {
+            child->place(_box, type);
+        }
     }
 }
 
@@ -223,6 +229,18 @@ bool Widget::clips(BLRect & /*unused*/) const {
     return false;
 }
 
+bool Widget::in_view(BLRect &region) const {
+    for (const Widget *above = _parent; above != nullptr; above = above->_parent) {
+        BLRect limit{};
+
+        if (above->clips(limit) && !narrow(region, limit)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 void Widget::invalidate() const {
     invalidate(drawn());
 }
@@ -232,19 +250,11 @@ void Widget::invalidate(const BLRect &region) const {
         return;
     }
 
-    BLRect wanted = region;
-
     // Clipped by every scroller on the way up: a row scrolled out of view has a
     // box, and repainting it would scribble over whatever is there now.
-    for (const Widget *above = _parent; above != nullptr; above = above->_parent) {
-        BLRect limit{};
-
-        if (above->clips(limit) && !narrow(wanted, limit)) {
-            return;
-        }
+    if (BLRect wanted = region; in_view(wanted)) {
+        _root->damage(wanted);
     }
-
-    _root->damage(wanted);
 }
 
 void Widget::invalidate(const BLRect &region, const BLRect &clip) const {
@@ -253,6 +263,40 @@ void Widget::invalidate(const BLRect &region, const BLRect &clip) const {
     if (narrow(wanted, clip)) {
         invalidate(wanted);
     }
+}
+
+void Widget::shift(const BLRect &region, const double dy) const {
+    // What is on screen where a hidden widget lies belongs to another.
+    if (_root == nullptr || dy == 0.0 || !shown(this)) {
+        return;
+    }
+
+    BLRect view = region;
+
+    if (!in_view(view)) {
+        return;
+    }
+
+    const double bare = std::abs(dy);
+
+    if (bare >= view.h || !_root->shift(this, view, dy)) {
+        _root->damage(view);
+
+        return;
+    }
+
+    // Root::shift moves the whole pixels inside the view. Left over are the part row or column at each edge, and at
+    // a fractional display scale the row where the two grids round apart.
+    const double still = Pixels::scale() == 1.0 ? 0.0 : 1.0;
+    const double left = std::ceil(view.x);
+    const double right = std::floor(view.x + view.w);
+    const double top = std::ceil(view.y) + (dy > 0.0 ? bare : still);
+    const double bottom = std::floor(view.y + view.h) - (dy < 0.0 ? bare : still);
+
+    _root->damage(BLRect{view.x, view.y, view.w, top - view.y});
+    _root->damage(BLRect{view.x, bottom, view.w, view.y + view.h - bottom});
+    _root->damage(BLRect{view.x, view.y, left - view.x, view.h});
+    _root->damage(BLRect{right, view.y, view.x + view.w - right, view.h});
 }
 
 bool Widget::press(const Pointer & /*unused*/) {

@@ -655,25 +655,26 @@ TEST_F(Rooted, TakeShiftsHandsOutAListTheNextCallOverwrites) {
     EXPECT_EQ(second[0].dy, 7);
 }
 
-TEST_F(Rooted, ShiftIsRefusedUnderAClippingAncestor) {
+TEST_F(Rooted, ShiftIsRefusedOutsideAClippingAncestor) {
     tests::Probe *viewport = page("viewport");
     const auto *row = viewport->append(std::make_unique<tests::Probe>("row"));
 
     viewport->clipping = true;
-    viewport->clipRegion = WINDOW;
+    viewport->clipRegion = {0, 0, 50, 40};
 
     EXPECT_FALSE(root.shift(row, {0, 0, 50, 50}, 2));
     EXPECT_TRUE(root.take_shifts().empty());
     EXPECT_FALSE(root.dirty());
+    EXPECT_TRUE(root.shift(row, {0, 0, 50, 40}, 2)) << "a region inside the clip was refused";
 }
 
-TEST_F(Rooted, ShiftIsRefusedUnderAnyClippingAncestorUpTheTree) {
+TEST_F(Rooted, ShiftIsRefusedOutsideAnyClippingAncestorUpTheTree) {
     tests::Probe *outer = page("outer");
     auto *middle = outer->append(std::make_unique<tests::Probe>("middle"));
     const auto *row = middle->append(std::make_unique<tests::Probe>("row"));
 
     outer->clipping = true;
-    outer->clipRegion = WINDOW;
+    outer->clipRegion = {10, 0, 90, 90};
 
     EXPECT_FALSE(root.shift(row, {0, 0, 50, 50}, 2));
 }
@@ -1229,6 +1230,26 @@ TEST_F(Reflowed, AMovedWidgetRepaintsWhatItDrawsOutsideItsBox) {
 
     EXPECT_EQ(top, 20.0);
     EXPECT_EQ(bottom, 80.0);
+}
+
+TEST_F(Reflowed, AReflowLeavesHiddenWidgetsForTheLayoutThatShowsThem) {
+    tests::Probe *under = page("under");
+    tests::Probe *hidden = under->append(std::make_unique<tests::Probe>("hidden"));
+
+    hidden->set_visible(false);
+    root.settle();
+
+    const int placed = hidden->arranged;
+
+    root.reflow();
+    root.settle();
+
+    EXPECT_EQ(hidden->arranged, placed);
+
+    hidden->set_visible(true);
+    root.settle();
+
+    EXPECT_GT(hidden->arranged, placed);
 }
 
 TEST_F(Reflowed, AHiddenWidgetThatMovesRepaintsNothing) {

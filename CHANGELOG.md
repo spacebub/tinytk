@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Widget::shift` moves what is drawn in a region up or down and repaints only the strip the move uncovers, for a widget that slides or scrolls its own content
+
+### Changed
+
+- A scroller inside another scroller or a panel that clips moves its pixels instead of repainting its whole view
+- `Root::shift` accepts a region inside the clip of every ancestor, and refuses one under the focus ring of the widget it moves
+- Closed collapsible panels no longer measure or place their body, and the layout of a `Root::reflow` leaves out hidden widgets
+
 ## 1.25.0 - 2026-12-28
 
 ### Added

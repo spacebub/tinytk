@@ -829,6 +829,65 @@ TEST_F(Attached, InvalidateWithAClipIsAlsoClippedByAncestors) {
     EXPECT_TRUE(tests::same(taken[0], BLRect{20, 20, 30, 30}));
 }
 
+TEST_F(Attached, ShiftMovesWhatTheAncestorsShowAndRepaintsTheStripItUncovers) {
+    tests::Probe *viewport = popup({0, 0, 50, 50}, "viewport");
+    const tests::Probe *row = tests::mount(viewport, {0, 20, 50, 200}, tests::fonts(), "row");
+
+    viewport->clipping = true;
+    viewport->clipRegion = {0, 0, 50, 50};
+    root.take();
+    row->shift({0, 20, 50, 200}, -8);
+
+    const std::vector<ttk::Root::Shift> &shifts = root.take_shifts();
+
+    ASSERT_EQ(shifts.size(), 1U);
+    EXPECT_EQ(shifts[0].region.y, 20);
+    EXPECT_EQ(shifts[0].region.h, 30);
+    EXPECT_EQ(shifts[0].dy, -8);
+
+    const std::vector<BLRect> &taken = root.take();
+
+    ASSERT_EQ(taken.size(), 1U);
+    EXPECT_TRUE(tests::same(taken[0], BLRect{0, 42, 50, 8}));
+}
+
+TEST_F(Attached, ShiftPastTheWholeRegionRepaintsIt) {
+    const tests::Probe *probe = popup({0, 0, 50, 50});
+
+    root.take();
+    probe->shift({0, 10, 50, 20}, 20);
+
+    EXPECT_TRUE(root.take_shifts().empty());
+
+    const std::vector<BLRect> &taken = root.take();
+
+    ASSERT_EQ(taken.size(), 1U);
+    EXPECT_TRUE(tests::same(taken[0], BLRect{0, 10, 50, 20}));
+}
+
+TEST_F(Attached, ShiftOfAHiddenWidgetLeavesThePixelsAlone) {
+    tests::Probe *probe = popup({0, 0, 50, 50});
+
+    probe->set_visible(false);
+    root.settle();
+    root.take();
+    probe->shift({0, 0, 50, 50}, 5);
+
+    EXPECT_FALSE(root.dirty());
+}
+
+TEST_F(Attached, ShiftUnderTheFocusRingRepaints) {
+    const tests::Probe *probe = popup({0, 0, 50, 50});
+
+    root.focus_next(false);
+    ASSERT_EQ(root.focused(), probe);
+    root.take();
+    probe->shift({0, 0, 50, 50}, 5);
+
+    EXPECT_TRUE(root.take_shifts().empty()) << "the ring was moved with the pixels";
+    EXPECT_TRUE(tests::covers(root.take(), 25, 25));
+}
+
 TEST_F(Attached, HidingRepaintsAndAsksForALayout) {
     tests::Probe *probe = popup({10, 10, 20, 20});
 

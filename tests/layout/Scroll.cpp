@@ -83,6 +83,22 @@ public:
     }
 };
 
+// A list that draws its own rows and only says how long they are.
+class Rows final : public ttk::Scroll {
+public:
+    double natural_height(ttk::Typeface & /*type*/, double /*width*/) override { return 80.0; }
+
+    void arrange(ttk::Typeface & /*type*/) override { set_reach(300.0); }
+
+    void paint(const ttk::Painter &painter) override {
+        for (int row = 0; row < 15; ++row) {
+            painter.fill(BLRect{_box.x, _box.y - offset() + (row * ROW), _box.w, ROW}, BLRgba32(stripe(row)));
+        }
+
+        Scroll::paint(painter);
+    }
+};
+
 struct Mounted {
     ttk::Scroll *scroll;
     Stripes *content;
@@ -1081,22 +1097,50 @@ TEST(Scroll, ViewOffTheColumnGridScrollsMatchAFullRepaint) {
     }
 }
 
-TEST(Scroll, ClippingAncestorRefusesTheShift) {
+TEST(Scroll, AScrollerPartlyCutOffByAnotherMovesThePaintedPixels) {
     tests::Canvas canvas;
-    auto *holder = canvas.root().content()->append(std::make_unique<Holder>());
-    auto *scroll = holder->append(std::make_unique<ttk::Scroll>());
+    Holder *view = canvas.root().layer(ttk::Root::POPUPS)->append(std::make_unique<Holder>());
+    auto *inner = view->append(std::make_unique<ttk::Scroll>());
 
-    holder->clipping = true;
-    scroll->hold(std::make_unique<Stripes>(1200.0));
+    inner->hold(std::make_unique<Stripes>(900.0));
+    view->clipping = true;
     canvas.frame();
-    scroll->scroll_to(30.0);
+    view->place({0.0, 0.0, 300.0, 200.0}, type());
+    inner->place({0.0, 100.0, 300.0, 180.0}, type());
+    canvas.root().damage_all();
+    canvas.frame();
 
-    EXPECT_TRUE(canvas.root().take_shifts().empty());
+    for (const double to : {30.0, 5.0, 24.0}) {
+        inner->scroll_to(to);
 
-    scroll->scroll_to(45.0);
+        EXPECT_LT(canvas.frame(), static_cast<std::size_t>(300 * 100)) << "the view was repainted whole";
+        EXPECT_TRUE(canvas.matches_full());
+    }
+}
 
-    EXPECT_GE(canvas.frame(), static_cast<std::size_t>(400 * 240)) << "a refused shift did not repaint the view";
-    EXPECT_EQ(row_at(canvas, 100, 0), 2);
+// The outer scroller carries the thumb of the inner one along without painting it.
+TEST(Scroll, AListCarriedByAnotherScrollerTakesItsOldThumbAlong) {
+    tests::Canvas canvas;
+    auto *outer = canvas.root().layer(ttk::Root::POPUPS)->append(std::make_unique<ttk::Scroll>());
+    auto *page = static_cast<ttk::Box *>(outer->hold(ttk::Box::column()));
+
+    page->pad(20.0);
+    page->append(std::make_unique<Block>(10.0, 70.0, PLAIN));
+
+    auto *inner = page->append(std::make_unique<Rows>());
+
+    page->append(std::make_unique<Block>(10.0, 600.0, PLAIN));
+    canvas.frame();
+    outer->place({0.0, 0.0, 300.0, 200.0}, type());
+    inner->scroll_to(100.0);
+    canvas.root().damage_all();
+    canvas.frame();
+
+    outer->scroll_to(30.0);
+    canvas.frame();
+    inner->scroll_to(60.0);
+    canvas.frame();
+
     EXPECT_TRUE(canvas.matches_full());
 }
 

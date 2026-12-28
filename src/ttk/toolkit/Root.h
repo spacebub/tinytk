@@ -142,9 +142,10 @@ public:
     //! Asks for the pixels of `region` to be moved by `dy` pixels vertically instead of being repainted, and
     //! returns whether the move was accepted.
     //!
-    //! Refused when any ancestor of `who` clips its children, or when a visible child of a layer above the one
-    //! holding `who` draws over `region`. The caller still damages what the move leaves uncovered, and repaints
-    //! everything itself when refused.
+    //! Refused when `region` reaches out of what an ancestor of `who` clips its children to, when a visible child of
+    //! a layer above the one holding `who` draws over `region`, or when the focus ring is drawn round `who` or an
+    //! ancestor of it. The caller still damages what the move leaves uncovered, and repaints everything itself when
+    //! refused. \ref Widget::shift() does both.
     bool shift(const Widget *who, const BLRect &region, double dy);
 
     //! Returns the moves accepted by \ref shift() since the last call and clears them.

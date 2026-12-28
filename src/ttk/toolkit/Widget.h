@@ -101,7 +101,8 @@ public:
 
     //! Places the children inside the current box.
     //!
-    //! The default implementation gives every child the widget's own box.
+    //! The default implementation gives every child the widget's own box. During a \ref Root::reflow() it leaves out
+    //! the hidden ones, since showing one asks for a layout of its own.
     virtual void arrange(Typeface &type);
 
     //! \}
@@ -200,6 +201,15 @@ public:
 
     //! Marks the part of `region` inside `clip` for repainting, as \ref invalidate(const BLRect &) does.
     void invalidate(const BLRect &region, const BLRect &clip) const;
+
+    //! Moves what is drawn in `region` down by `dy` pixels, up when negative, and repaints only the strip the
+    //! move uncovers.
+    //!
+    //! `region` stays in place, such as the view of a scroller, and is clipped by the \ref clips() region of every
+    //! ancestor. Everything the widget and its children draw in it must have moved by `dy`, and the caller repaints
+    //! what did not. The whole region is repainted when \ref Root::shift() refuses the move or when `dy` is not a
+    //! whole number of window pixels. Does nothing while the widget is hidden or not attached to a root.
+    void shift(const BLRect &region, double dy) const;
 
     //! \}
 
@@ -370,6 +380,9 @@ protected:
     BLRect _box{};
 
 private:
+    // Narrows `region` to what the ancestors clip to, and answers false when nothing of it is left.
+    bool in_view(BLRect &region) const;
+
     std::vector<Ptr> _children;
     Widget *_parent = nullptr;
     Root *_root = nullptr;

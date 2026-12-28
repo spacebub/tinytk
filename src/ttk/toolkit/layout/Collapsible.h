@@ -146,11 +146,15 @@ public:
     //! open. While closing, the body height is the one measured when the close began. While the body
     //! slides to a new height, it is the height reached so far.
     double natural_height(Typeface &type, const double width) override {
+        if (_slide.value() <= 0.0) {
+            return Theme::control + 32.0;
+        }
+
         const double body = !_open && _slide.live() ? _held
                             : _resize.live()        ? _resize.value()
                                                     : _body->natural_height(type, width - 32.0);
 
-        return Theme::control + 32.0 + (_slide.value() > 0.0 ? (body + 16.0) * _slide.value() : 0.0);
+        return Theme::control + 32.0 + ((body + 16.0) * _slide.value());
     }
 
     //! Places the heading row and the body at its full height. The body is hidden while fully closed.
@@ -159,12 +163,14 @@ public:
 
         _head->place(BLRect{_box.x + 16.0, _box.y + 16.0, _box.w - 32.0, Theme::control}, type);
 
-        const double room = _box.w - 32.0;
-        const double tall = _body->natural_height(type, room);
-
-        _body->place(BLRect{_box.x + 16.0, _box.y + 16.0 + Theme::control + 16.0, room, tall}, type);
-
         _body->set_visible(_slide.value() > 0.0);
+
+        if (_body->visible()) {
+            const double room = _box.w - 32.0;
+            const double tall = _body->natural_height(type, room);
+
+            _body->place(BLRect{_box.x + 16.0, _box.y + 16.0 + Theme::control + 16.0, room, tall}, type);
+        }
     }
 
     //! Stores the panel box in `region` and returns true, so the body is cut off while it slides.
@@ -379,19 +385,24 @@ public:
     //! Returns the heading row height plus the gap and body height scaled by how far the body has slid
     //! open. While closing, the body height is the one measured when the close began.
     double natural_height(Typeface &type, const double width) override {
+        if (_slide.value() <= 0.0) {
+            return HEAD;
+        }
+
         const double body = !_open && _slide.live() ? _held : _body->natural_height(type, width);
 
-        return HEAD + (_slide.value() > 0.0 ? (body + GAP) * _slide.value() : 0.0);
+        return HEAD + ((body + GAP) * _slide.value());
     }
 
     //! Places the heading row and the body at its full height. The body is hidden while fully closed.
     void arrange(Typeface &type) override {
         _head->place(BLRect{_box.x, _box.y, _box.w, HEAD}, type);
 
-        const double tall = _body->natural_height(type, _box.w);
-
-        _body->place(BLRect{_box.x, _box.y + HEAD + GAP, _box.w, tall}, type);
         _body->set_visible(_slide.value() > 0.0);
+
+        if (_body->visible()) {
+            _body->place(BLRect{_box.x, _box.y + HEAD + GAP, _box.w, _body->natural_height(type, _box.w)}, type);
+        }
     }
 
     //! Stores the heading's box in `region` and returns true, so the body is cut off while it slides.
