@@ -225,10 +225,11 @@ private:
             const bool edge = over >= 0 && at.x >= _box.x + _box.w - 44.0;
 
             if (over != _over || edge != _onEdge) {
+                invalidate_row(_over);
+                invalidate_row(over);
+
                 _over = over;
                 _onEdge = edge;
-
-                invalidate();
             }
         }
 
@@ -281,6 +282,12 @@ private:
         }
 
     private:
+        void invalidate_row(const int row) const {
+            if (row >= 0) {
+                invalidate(BLRect{_box.x, _box.y - offset() + (row * ROW), _box.w, ROW}, _box);
+            }
+        }
+
         [[nodiscard]] int row_at(const double y) const {
             const int row = static_cast<int>((y - _box.y + offset()) / ROW);
 

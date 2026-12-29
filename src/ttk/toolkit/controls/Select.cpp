@@ -217,9 +217,10 @@ public:
         const int over = option_under(at.y);
 
         if (over != _over) {
-            _over = over;
+            invalidate(option_box(_over), _box);
+            invalidate(option_box(over), _box);
 
-            invalidate();
+            _over = over;
         }
     }
 
@@ -313,6 +314,22 @@ private:
         const int row = row_at(y);
 
         return row < 0 ? NONE : option_at(static_cast<size_t>(row));
+    }
+
+    // The strip the row of `option` lies in, empty for NONE.
+    [[nodiscard]] BLRect option_box(const int option) const {
+        if (option == NONE) {
+            return {};
+        }
+
+        if (option == FOOT) {
+            return BLRect{_box.x, foot_top(), _box.w, foot_height()};
+        }
+
+        const auto row = _rows.empty() ? option + (_clearable ? 1 : 0)
+                                       : static_cast<int>(std::ranges::find(_rows, option) - _rows.begin());
+
+        return BLRect{_box.x, _box.y + 5.0 - _scroll->offset() + (row * ROW), _box.w, ROW};
     }
 
     [[nodiscard]] double foot_height() const { return _foot.empty() ? 0.0 : ROW; }

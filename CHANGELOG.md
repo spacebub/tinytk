@@ -15,6 +15,7 @@
 - Rows of a `TextView` are a whole number of window pixels tall, so its text can sit slightly closer together or further apart than before
 - A `Label`, `Pill`, `Button` or `Select` that changes size repaints what moved and the widgets around it that paint something, instead of always the whole window. Override `Widget::repaint_moved` in a window frame that only fills its background to gain from it
 - A control that changes size in a dialog repaints the card instead of the whole window
+- Moving the pointer over a menu, an open select or the file picker repaints only the rows it leaves and enters
 - `Root::shift` refuses a region that a later sibling is drawn over, and any region while a reflow is due
 
 ### Fixed

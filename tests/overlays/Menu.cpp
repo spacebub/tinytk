@@ -461,4 +461,17 @@ TEST_F(Popup, DismissRepaintsWhatTheMenuCovered) {
 
     EXPECT_EQ(canvas.pixels(), before);
 }
+
+TEST_F(Popup, HoverRepaintsOnlyTheRowsItCrosses) {
+    open();
+    hover(0);
+    canvas.frame();
+
+    for (const int row : {1, 2, 3, 0}) {
+        canvas.root().motion(LEFT + 60.0, row_y(row));
+
+        EXPECT_LE(canvas.frame(), static_cast<std::size_t>(ttk::Menu::WIDTH * 4 * ROW)) << "row " << row;
+        EXPECT_TRUE(canvas.nearly_matches_full()) << "row " << row;
+    }
+}
 }

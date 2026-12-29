@@ -1267,4 +1267,29 @@ TEST_F(SelectTest, ACompactSelectRefitsWhenItsValueChangesButNotWhileOpen) {
     ASSERT_EQ(list(), nullptr);
     EXPECT_GT(select->box().w, was) << "the field refits once the list closes";
 }
+
+TEST_F(SelectTest, HoverOverTheListRepaintsOnlyTheRowsItCrosses) {
+    make();
+    click_frame();
+
+    ASSERT_NE(list(), nullptr);
+
+    const BLRect box = list()->box();
+
+    canvas.root().motion(box.x + 40.0, box.y + 5.0 + (ROW / 2.0));
+
+    // The chevron of the field turns for the first frames.
+    canvas.frame_at(1.0);
+    canvas.frame_at(2.0);
+
+    for (const int row : {1, 0}) {
+        canvas.root().motion(box.x + 40.0, box.y + 5.0 + (row * ROW) + (ROW / 2.0));
+
+        const std::size_t painted = canvas.frame_at(2.0);
+
+        EXPECT_GT(painted, 0U);
+        EXPECT_LE(painted, static_cast<std::size_t>((box.w + 2.0) * ((2.0 * ROW) + 2.0))) << "row " << row;
+        EXPECT_TRUE(canvas.nearly_matches_full()) << "row " << row;
+    }
+}
 }

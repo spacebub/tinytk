@@ -44,6 +44,20 @@ int Menu::row_at(const double y) const {
     return -1;
 }
 
+void Menu::invalidate_row(const int row) const {
+    if (row < 0) {
+        return;
+    }
+
+    double top = _box.y + 5.0;
+
+    for (int above = 0; above < row; ++above) {
+        top += _rows[static_cast<size_t>(above)].separator ? RULE : ROW;
+    }
+
+    invalidate(BLRect{_box.x, top, _box.w, _rows[static_cast<size_t>(row)].separator ? RULE : ROW});
+}
+
 void Menu::paint(const Painter &painter) {
     const Theme::Palette &palette = Theme::palette();
 
@@ -123,9 +137,10 @@ void Menu::hover(const Pointer &at) {
     const int over = row_at(at.y);
 
     if (over != _over) {
-        _over = over;
+        invalidate_row(_over);
+        invalidate_row(over);
 
-        invalidate();
+        _over = over;
     }
 }
 

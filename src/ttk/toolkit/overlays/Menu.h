@@ -100,6 +100,7 @@ public:
 
 private:
     [[nodiscard]] int row_at(double y) const;
+    void invalidate_row(int row) const;
 
     static constexpr double ROW = 32.0;
     static constexpr double RULE = 9.0;
