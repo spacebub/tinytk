@@ -22,6 +22,7 @@
 #include "ttk/system/Paths.h"
 #include "ttk/toolkit/controls/Label.h"
 #include "ttk/toolkit/layout/Box.h"
+#include "ttk/toolkit/layout/Scroll.h"
 #include "ttk/util/Format.h"
 
 namespace {
@@ -973,5 +974,76 @@ TEST_F(Painted, LabelPathRefitsWhenTheTextChanges) {
     EXPECT_LE(mounted.canvas.frame(), widgets::area(narrow));
     EXPECT_NE(mounted.canvas.pixels(), before);
     EXPECT_TRUE(mounted.canvas.matches_full());
+}
+
+// Draws a line under its first child, so it has to be painted again when that child changes size inside it.
+class Underline final : public ttk::Box {
+public:
+    Underline() : Box(Flow::Column) {}
+
+    void paint(const ttk::Painter &painter) override {
+        const BLRect first = children().front()->box();
+
+        painter.fill(BLRect{first.x, first.y + first.h, first.w, 1.0}, widgets::palette().accent);
+        Box::paint(painter);
+    }
+};
+
+TEST_F(Painted, LabelThatGrowsRepaintsWhatMovesAndAnAncestorThatPaints) {
+    tests::Canvas canvas;
+    auto *page = canvas.root().content()->append(ttk::Box::column());
+
+    page->append(std::make_unique<ttk::Label>("Above"));
+
+    auto *frame = page->append(std::make_unique<Underline>());
+
+    frame->fixedHeight = 120.0;
+
+    auto *label = frame->append(std::make_unique<ttk::Label>("One line"));
+
+    label->wrap();
+    frame->append(std::make_unique<ttk::Label>("Below"));
+    canvas.frame();
+    label->set_text(paragraph(1));
+
+    EXPECT_LT(canvas.frame(), static_cast<std::size_t>(canvas.width()) * static_cast<std::size_t>(canvas.height()));
+    EXPECT_TRUE(canvas.nearly_matches_full());
+
+    label->set_text("Short");
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.nearly_matches_full());
+}
+
+TEST_F(Painted, LabelThatGrowsInAFrameThatScrollsRepaintsTheRowsBelow) {
+    tests::Canvas canvas;
+    auto held = std::make_unique<ttk::Scroll>();
+    auto *column = static_cast<ttk::Box *>(held->hold(ttk::Box::column()));
+    auto *label = column->append(std::make_unique<ttk::Label>("One line"));
+
+    label->wrap();
+
+    for (int row = 0; row < 40; ++row) {
+        column->append(std::make_unique<ttk::Label>("Row " + std::to_string(row)));
+    }
+
+    held->fixedHeight = 200.0;
+
+    auto *scroll = canvas.root().content()->append(ttk::Box::column())->append(std::move(held));
+
+    canvas.root().relayout();
+    canvas.frame();
+    label->set_text(paragraph(3));
+    scroll->scroll_to(7.0);
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.nearly_matches_full()) << "after a scroll";
+
+    canvas.root().wheel(-1.0, 100, 100);
+    canvas.frame_at(0.016);
+    label->set_text("Short");
+    canvas.frame_at(0.032);
+
+    EXPECT_TRUE(canvas.nearly_matches_full()) << "during a glide";
 }
 }

@@ -98,6 +98,15 @@ void Dialog::paint(const Painter &painter) {
     }
 }
 
+void Dialog::repaint_moved(const BLRect &was) const {
+    // A covered dialog is hidden yet still drawn, so nothing in it repaints where it moves.
+    if (visible() && was == drawn()) {
+        invalidate(_card->drawn());
+    } else {
+        Widget::repaint_moved(was);
+    }
+}
+
 Widget *Dialog::at(const double x, const double y) {
     if (!visible()) {
         return nullptr;

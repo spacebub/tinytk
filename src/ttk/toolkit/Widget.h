@@ -369,6 +369,12 @@ protected:
     //! area changed. A subclass that paints should keep the default.
     virtual void repaint_moved(const BLRect &was) const;
 
+    //! Repaints the widget and asks for a \ref Root::reflow(), for a change of the size the widget wants.
+    //!
+    //! An ancestor may paint from where its children lie while its own box stays, so each one that paints more than
+    //! its children is repainted too, through \ref repaint_moved().
+    void rearrange() const;
+
 public:
     //! Tests whether the widget repaints every change of its own content as it is made.
     //!

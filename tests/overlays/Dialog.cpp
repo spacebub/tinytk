@@ -16,6 +16,7 @@
 #include "support/Canvas.h"
 #include "ttk/dialogs/DialogLayer.h"
 #include "ttk/draw/Theme.h"
+#include "ttk/toolkit/controls/Button.h"
 #include "ttk/toolkit/controls/Label.h"
 #include "ttk/toolkit/layout/Box.h"
 
@@ -433,5 +434,49 @@ TEST(Dialog, PaintFillsTheWholeBoxWithTheScrim) {
     EXPECT_EQ(covered.y, static_cast<int>(ttk::Theme::barHeight));
     EXPECT_EQ(covered.w, canvas.width());
     EXPECT_EQ(covered.y + covered.h, canvas.height());
+}
+
+TEST(Dialog, AControlThatChangesSizeRepaintsOnlyTheCard) {
+    if (!tests::fonts_loaded()) {
+        GTEST_SKIP() << "no font installed";
+    }
+
+    Shown shown;
+    auto *row = shown.dialog->card()->append(ttk::Box::row());
+    auto *button = row->append(std::make_unique<ttk::Button>("Run", [] {}));
+
+    row->append(std::make_unique<ttk::Label>("beside it"));
+    shown.canvas.root().relayout();
+    shown.finish();
+    shown.canvas.frame_at(2.0);
+    button->set_text("Run it once more");
+
+    const BLRect card = shown.dialog->card()->box();
+
+    EXPECT_LE(shown.canvas.frame_at(2.0), static_cast<std::size_t>((card.w + 2.0) * (card.h + 2.0)));
+    EXPECT_TRUE(shown.canvas.matches_full());
+}
+
+TEST(Dialog, AControlThatGrowsInACoveredDialogMatchesAFullRepaint) {
+    if (!tests::fonts_loaded()) {
+        GTEST_SKIP() << "no font installed";
+    }
+
+    Shown shown(std::make_unique<Probe>(0.0));
+    auto *label = shown.dialog->card()->append(std::make_unique<ttk::Label>("Short"));
+
+    label->wrap();
+
+    auto over = std::make_unique<Probe>(40.0);
+
+    over->wanted = 100.0;
+    shown.layer->show(std::move(over));
+    shown.canvas.root().relayout();
+    shown.finish();
+    shown.canvas.frame_at(2.0);
+    label->set_text("A text long enough to fold into a second row and a third one in a card as narrow as this window");
+    shown.canvas.frame_at(2.0);
+
+    EXPECT_TRUE(shown.canvas.matches_full());
 }
 }

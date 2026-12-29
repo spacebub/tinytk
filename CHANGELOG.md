@@ -13,10 +13,13 @@
 - Scrolling a `TextEdit`, dragging its bar, selecting in it and adding or removing lines repaint only what changed instead of the whole view
 - A `TextView` that streams output or has a selection dragged over it repaints only the rows that changed
 - Rows of a `TextView` are a whole number of window pixels tall, so its text can sit slightly closer together or further apart than before
-- `Root::shift` refuses a region that a later sibling is drawn over
+- A `Label`, `Pill`, `Button` or `Select` that changes size repaints what moved and the widgets around it that paint something, instead of always the whole window. Override `Widget::repaint_moved` in a window frame that only fills its background to gain from it
+- A control that changes size in a dialog repaints the card instead of the whole window
+- `Root::shift` refuses a region that a later sibling is drawn over, and any region while a reflow is due
 
 ### Fixed
 
+- Rows no longer keep an old picture when a view scrolls in the same frame as a collapsible panel in it moves them
 - Text appended to a `TextView` after its unfinished last row was dropped, or after `set_run`, starts a new row
 
 ## 1.26.0 - 2026-12-28

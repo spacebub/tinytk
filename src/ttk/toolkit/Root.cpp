@@ -236,6 +236,11 @@ const std::vector<BLRect> &Root::take() {
 }
 
 bool Root::shift(const Widget *who, const BLRect &region, const double dy) {
+    // A scroll lays out its content at once, which hides from the reflow what else in it moved.
+    if (_reflow) {
+        return false;
+    }
+
     const Widget *top = who;
 
     for (const Widget *up = who->parent(); up != nullptr; up = up->parent()) {

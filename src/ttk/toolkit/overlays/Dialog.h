@@ -61,6 +61,10 @@ protected:
     //! implementation does nothing.
     virtual void paint_over(const Painter & /*painter*/) {}
 
+    //! Repaints only the card while the dialog is on top and keeps its box, since the scrim round it looks the same.
+    //! Otherwise as \ref Widget::repaint_moved().
+    void repaint_moved(const BLRect &was) const override;
+
     //! Appends a wrapped heading label with `text` to `into` and returns it.
     static Label *heading(Box *into, const std::string &text);
     //! Appends a wrapped body label with `text`, in the muted colour, to `into` and returns it.

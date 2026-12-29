@@ -551,7 +551,7 @@ double Select::list_width(Typeface &type) const {
 void Select::refit() {
     // A resize dismisses the open list, so an arrow key through it waits for the close to refit.
     if (_most > 0.0 && !open() && root() != nullptr && fit(root()->type()) != _box.w) {
-        root()->relayout();
+        rearrange();
     }
 }
 

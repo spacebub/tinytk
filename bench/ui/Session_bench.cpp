@@ -640,6 +640,38 @@ void Session_menu(benchmark::State &state) {
 
 BENCHMARK(Session_menu)->Unit(benchmark::kMicrosecond);
 
+// A wrapped label and a button whose texts change size, which moves what is under and beside them.
+void Session_status_text(benchmark::State &state) {
+    Session made;
+    ttk::Box *row = made.entry("Status text");
+    ttk::Label *label = row->append(std::make_unique<ttk::Label>("Ready"));
+    ttk::Button *button = row->append(std::make_unique<ttk::Button>("Run", [] {}));
+
+    label->wrap();
+    label->stretch = 1.0;
+    made.root().relayout();
+    made.tick();
+    made.scroll->scroll_to(made.scroll->reach());
+    made.tick();
+
+    const std::string longer = bench::Fixtures::paragraph(6);
+
+    for ([[maybe_unused]] const auto step : state) {
+        label->set_text(longer);
+        made.tick();
+        button->set_text("Run it again");
+        made.tick();
+        label->set_text("Ready");
+        made.tick();
+        button->set_text("Run");
+        made.tick();
+    }
+
+    made.report(state);
+}
+
+BENCHMARK(Session_status_text)->Unit(benchmark::kMicrosecond);
+
 // A confirm and a prompt dialog opened over the page and closed, with the frames between.
 void Session_dialogs(benchmark::State &state) {
     Session made;

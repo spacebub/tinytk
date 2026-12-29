@@ -62,6 +62,10 @@ public:
     //! Returns an empty box while no dialog is shown, so a scroll under the layer can still move pixels.
     [[nodiscard]] BLRect drawn() const override { return covered() ? _box : BLRect{}; }
 
+protected:
+    //! Repaints nothing. The layer paints only its dialogs, and each repaints itself.
+    void repaint_moved(const BLRect & /*was*/) const override {}
+
 private:
     [[nodiscard]] bool drawn_here(const Widget *child) const;
 

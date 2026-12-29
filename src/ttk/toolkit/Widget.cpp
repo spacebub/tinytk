@@ -135,6 +135,21 @@ void Widget::repaint_moved(const BLRect &was) const {
     invalidate();
 }
 
+void Widget::rearrange() const {
+    invalidate();
+
+    if (_root == nullptr) {
+        return;
+    }
+
+    // The topmost ancestor is the page or a layer, which paints nothing of its own.
+    for (const Widget *up = _parent; up != nullptr && up->_parent != nullptr; up = up->_parent) {
+        up->repaint_moved(up->drawn());
+    }
+
+    _root->reflow();
+}
+
 double Widget::natural_width(Typeface &type) {
     if (fixedWidth >= 0.0) {
         return fixedWidth;

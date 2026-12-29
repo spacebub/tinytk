@@ -47,7 +47,7 @@ void Label::set_text(const std::string_view text) {
         const double was = _tall;
 
         if (natural_height(root()->type(), _box.w) != was) {
-            root()->relayout();
+            rearrange();
         }
     }
 
