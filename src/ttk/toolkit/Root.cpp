@@ -8,6 +8,7 @@
  */
 #include <algorithm>
 #include <cmath>
+#include <ranges>
 #include <utility>
 
 #include "ttk/draw/Theme.h"
@@ -36,6 +37,13 @@ bool under(const ttk::Widget *who, const ttk::Widget *of) {
     }
 
     return false;
+}
+
+bool covers(const ttk::Widget &who, const BLRect &region) {
+    const BLRect over = who.drawn();
+
+    return who.visible() && over.x < region.x + region.w && over.x + over.w > region.x && over.y < region.y + region.h
+           && over.y + over.h > region.y;
 }
 
 bool moved(const BLRect &now, const BLRect &was) {
@@ -239,6 +247,17 @@ bool Root::shift(const Widget *who, const BLRect &region, const double dy) {
             return false;
         }
 
+        // Children are painted in order, so a later one lies over this branch and would be moved with it.
+        for (const Widget::Ptr &child : std::views::reverse(up->children())) {
+            if (child.get() == top) {
+                break;
+            }
+
+            if (covers(*child, region)) {
+                return false;
+            }
+        }
+
         top = up;
     }
 
@@ -261,10 +280,7 @@ bool Root::shift(const Widget *who, const BLRect &region, const double dy) {
 
     for (size_t index = above; index < LAYERS; ++index) {
         for (const Widget::Ptr &child : _layers[index].children()) {
-            const BLRect over = child->drawn();
-
-            if (child->visible() && over.x < region.x + region.w && over.x + over.w > region.x
-                && over.y < region.y + region.h && over.y + over.h > region.y) {
+            if (covers(*child, region)) {
                 return false;
             }
         }

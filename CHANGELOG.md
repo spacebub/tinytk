@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Scroll::carry` moves what is drawn in the view without scrolling, for content that lost its first rows
+- `Pixels::floor` moves a position down to a whole pixel of the window
+- `Widget::repaints_changes` lets the content of a `Scroll` say that it repaints its own changes, so a refit does not repaint the whole view
+
+### Changed
+
+- Scrolling a `TextEdit`, dragging its bar, selecting in it and adding or removing lines repaint only what changed instead of the whole view
+- A `TextView` that streams output or has a selection dragged over it repaints only the rows that changed
+- Rows of a `TextView` are a whole number of window pixels tall, so its text can sit slightly closer together or further apart than before
+- `Root::shift` refuses a region that a later sibling is drawn over
+
+### Fixed
+
+- Text appended to a `TextView` after its unfinished last row was dropped, or after `set_run`, starts a new row
+
 ## 1.26.0 - 2026-12-28
 
 ### Added

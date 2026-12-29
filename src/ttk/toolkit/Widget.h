@@ -369,6 +369,14 @@ protected:
     //! area changed. A subclass that paints should keep the default.
     virtual void repaint_moved(const BLRect &was) const;
 
+public:
+    //! Tests whether the widget repaints every change of its own content as it is made.
+    //!
+    //! The default implementation returns false. \ref Scroll::refit() then repaints the whole view, and otherwise
+    //! moves the pixels of what stayed the same.
+    [[nodiscard]] virtual bool repaints_changes() const { return false; }
+
+protected:
     //! Whether \ref at() returns this widget for a point inside it. A control that answers the pointer sets
     //! it in its constructor. A plain container leaves it false so the pointer reaches what is under it.
     bool _takesPointer = false;

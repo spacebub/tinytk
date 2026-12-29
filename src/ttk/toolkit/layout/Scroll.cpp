@@ -17,19 +17,6 @@
 
 namespace ttk {
 namespace {
-// Offsets on whole pixels of the window, which at a display scale other than 1 are fractions of a logical pixel.
-double floor_to_pixels(const double offset) {
-    const double scale = Pixels::scale();
-
-    return std::floor(offset * scale) / scale;
-}
-
-double round_to_pixels(const double offset) {
-    const double scale = Pixels::scale();
-
-    return std::round(offset * scale) / scale;
-}
-
 constexpr double STEP = 52.0;
 constexpr double SHORTEST = 28.0;
 constexpr double GLIDE = 0.045;
@@ -56,7 +43,7 @@ bool Scroll::scrollable() const {
 }
 
 bool Scroll::at_end() const {
-    return _offset >= floor_to_pixels(std::max(0.0, _reach - _box.h)) - 1.0;
+    return _offset >= Pixels::floor(std::max(0.0, _reach - _box.h)) - 1.0;
 }
 
 void Scroll::refit(Typeface &type, const double lost) {
@@ -65,9 +52,12 @@ void Scroll::refit(Typeface &type, const double lost) {
     }
 
     const bool ending = at_end();
+    const double was = _offset;
+    const BLRect held = _content->box();
+    const BLRect bar = scrollable() ? thumb() : BLRect{};
 
     _reach = _content->wanted_height(type, std::max({_content->minWidth, 0.0, _box.w}));
-    _offset = ending ? _reach : std::max(0.0, _offset - lost);
+    _offset = ending ? _reach : Pixels::nearest(std::max(0.0, _offset - lost));
 
     if (_gliding && !ending) {
         _goal = std::max(0.0, _goal - lost);
@@ -76,7 +66,31 @@ void Scroll::refit(Typeface &type, const double lost) {
     }
 
     arrange(type);
-    invalidate();
+
+    // Content laid out for the first time or at a new width has no pixels to move.
+    if (!_content->repaints_changes() || held.x != _content->box().x || held.w != _content->box().w) {
+        invalidate();
+
+        return;
+    }
+
+    slide(was - _offset, bar);
+}
+
+void Scroll::carry(const double dy) {
+    slide(dy, scrollable() ? thumb() : BLRect{});
+}
+
+void Scroll::slide(const double dy, const BLRect &bar) const {
+    if (dy == 0.0) {
+        return;
+    }
+
+    shift(_box, dy);
+
+    // The bar did not move with the content.
+    invalidate(BLRect{bar.x, bar.y + dy, bar.w, bar.h}, _box);
+    invalidate(scrollable() ? thumb() : BLRect{});
 }
 
 BLRect Scroll::lane() const {
@@ -102,7 +116,7 @@ void Scroll::scroll_to(const double offset) {
 void Scroll::settle(const double offset) {
     // Whole pixels of the window: the content lands crisp, and a scroll is a move of
     // what is on screen rather than a repaint of it.
-    const double wanted = round_to_pixels(std::clamp(offset, 0.0, floor_to_pixels(std::max(0.0, _reach - _box.h))));
+    const double wanted = Pixels::nearest(std::clamp(offset, 0.0, Pixels::floor(std::max(0.0, _reach - _box.h))));
 
     if (wanted == _offset) {
         return;
@@ -117,16 +131,12 @@ void Scroll::settle(const double offset) {
         arrange(root()->type());
     }
 
-    shift(_box, dy);
-
-    // The bar did not move with the content.
-    invalidate(BLRect{bar.x, bar.y + dy, bar.w, bar.h}, _box);
-    invalidate(scrollable() ? thumb() : BLRect{});
+    slide(dy, bar);
 }
 
 void Scroll::set_reach(const double reach) {
     _reach = reach;
-    _offset = std::clamp(_offset, 0.0, floor_to_pixels(std::max(0.0, _reach - _box.h)));
+    _offset = std::clamp(_offset, 0.0, Pixels::floor(std::max(0.0, _reach - _box.h)));
 }
 
 void Scroll::reveal(const BLRect &wanted) {
@@ -151,7 +161,7 @@ void Scroll::arrange(Typeface &type) {
 
     // A content shorter than the view after a change would leave the offset past
     // the end.
-    _offset = std::clamp(_offset, 0.0, floor_to_pixels(std::max(0.0, _reach - _box.h)));
+    _offset = std::clamp(_offset, 0.0, Pixels::floor(std::max(0.0, _reach - _box.h)));
 
     _content->place(BLRect{_box.x, _box.y - _offset, room, std::max(_reach, _box.h)}, type);
 
@@ -207,7 +217,7 @@ bool Scroll::wheel(const double steps, const Pointer & /*at*/) {
         _glided = now();
     }
 
-    _goal = std::clamp(_goal - (steps * STEP), 0.0, floor_to_pixels(std::max(0.0, _reach - _box.h)));
+    _goal = std::clamp(_goal - (steps * STEP), 0.0, Pixels::floor(std::max(0.0, _reach - _box.h)));
     wake();
 
     return true;

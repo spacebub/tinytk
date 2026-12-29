@@ -12,8 +12,10 @@
 #include <string>
 #include <utility>
 
+#include "ttk/draw/Pixels.h"
 #include "ttk/toolkit/Root.h"
 #include "ttk/toolkit/controls/TextView.h"
+#include "ttk/toolkit/layout/Scroll.h"
 #include "ttk/util/Clipboard.h"
 #include "ttk/util/Desktop.h"
 
@@ -24,6 +26,10 @@ TextView::TextView() {
 }
 
 void TextView::unwrap() {
+    if (_rich || _wrapped) {
+        invalidate();
+    }
+
     _rich.reset();
     _spans.clear();
 
@@ -42,11 +48,13 @@ void TextView::add_rows(std::vector<std::string> rows) {
 
     unwrap();
 
+    const size_t first = _rows.size();
+
     _rows.insert(_rows.end(), std::make_move_iterator(rows.begin()), std::make_move_iterator(rows.end()));
     _open = false;
 
     clamp();
-    invalidate();
+    invalidate_rows(first, _rows.size() - 1);
 }
 
 void TextView::append(std::string_view text) {
@@ -55,6 +63,8 @@ void TextView::append(std::string_view text) {
     }
 
     unwrap();
+
+    const size_t first = _open ? _rows.size() - 1 : _rows.size();
 
     while (!text.empty()) {
         const size_t at = text.find('\n');
@@ -84,7 +94,7 @@ void TextView::append(std::string_view text) {
     }
 
     clamp();
-    invalidate();
+    invalidate_rows(first, _rows.size() - 1);
 }
 
 void TextView::drop_rows(size_t count) {
@@ -99,6 +109,7 @@ void TextView::drop_rows(size_t count) {
     }
 
     _rows.erase(_rows.begin(), _rows.begin() + static_cast<std::ptrdiff_t>(count));
+    _open = _open && !_rows.empty();
 
     // A selection follows the rows it was on, and what was on the dropped ones is
     // gathered at the top.
@@ -110,7 +121,14 @@ void TextView::drop_rows(size_t count) {
     lift(_caret);
 
     clamp();
-    invalidate();
+
+    auto *view = dynamic_cast<Scroll *>(parent());
+
+    if (view != nullptr && view->content() == this && root() != nullptr) {
+        view->carry(-static_cast<double>(count) * row_height(root()->type()));
+    } else {
+        invalidate();
+    }
 }
 
 void TextView::set_rows(std::vector<std::string> rows) {
@@ -139,6 +157,7 @@ void TextView::set_run(const std::string_view run) {
     _rich.reset();
     _run = run;
     _wrapped = true;
+    _open = false;
     _folded = -1.0;
 
     clear_selection();
@@ -170,12 +189,14 @@ TextView *TextView::face(const int weight, const float size) {
     _weight = weight;
     _size = size;
     _folded = -1.0;
+    invalidate();
 
     return this;
 }
 
 TextView *TextView::ink(std::function<BLRgba32(size_t)> pick) {
     _ink = std::move(pick);
+    invalidate();
 
     return this;
 }
@@ -185,7 +206,36 @@ const BLFont &TextView::font(Typeface &type) const {
 }
 
 double TextView::row_height(Typeface &type) const {
-    return type.line_height(font(type));
+    return Pixels::nearest(type.line_height(font(type)));
+}
+
+void TextView::invalidate_rows(const size_t first, const size_t last) const {
+    if (root() == nullptr) {
+        return;
+    }
+
+    double top = 0.0;
+    double bottom = 0.0;
+
+    if (_rich) {
+        if (last >= _rich->_lines.size()) {
+            invalidate();
+
+            return;
+        }
+
+        top = _rich->_lines[first].bandTop;
+        bottom = _rich->_lines[last].bandBottom;
+    } else {
+        Typeface &type = root()->type();
+        const double step = row_height(type);
+        const double bleed = Typeface::bleed(font(type));
+
+        top = (static_cast<double>(first) * step) - bleed;
+        bottom = (static_cast<double>(last + 1) * step) + bleed;
+    }
+
+    invalidate(BLRect{_box.x, _box.y + top, _box.w, bottom - top});
 }
 
 void TextView::refold(Typeface &type, const double width) {
@@ -220,10 +270,15 @@ void TextView::clear_selection() {
         return;
     }
 
+    Spot from;
+    Spot to;
+
+    span(from, to);
+
     _anchor = Spot{};
     _caret = Spot{};
 
-    invalidate();
+    invalidate_rows(from.row, to.row);
 }
 
 void TextView::clamp() {
@@ -307,7 +362,7 @@ double TextView::natural_height(Typeface &type, const double width) {
 
     refold(type, width);
 
-    return static_cast<double>(_rows.size()) * type.line_height(font(type));
+    return static_cast<double>(_rows.size()) * row_height(type);
 }
 
 void TextView::arrange(Typeface &type) {
@@ -329,7 +384,7 @@ TextView::Spot TextView::spot_at(Typeface &type, const double x, const double y)
         return {};
     }
 
-    const double step = type.line_height(font(type));
+    const double step = row_height(type);
     const auto which = static_cast<long long>((y - _box.y) / std::max(1.0, step));
     const size_t row = std::clamp(which, 0LL, static_cast<long long>(_rows.size()) - 1);
 
@@ -344,13 +399,16 @@ void TextView::move_to(const Spot &where, const bool selecting) {
         return;
     }
 
-    _caret = where;
+    // Only a selection shows, and the rows on the side of the anchor look the same when its other end moves.
+    if (selecting) {
+        invalidate_rows(std::min(_caret.row, where.row), std::max(_caret.row, where.row));
+    } else {
+        clear_selection();
 
-    if (!selecting) {
         _anchor = where;
     }
 
-    invalidate();
+    _caret = where;
 }
 
 bool TextView::press(const Pointer &at) {
@@ -452,7 +510,9 @@ void TextView::paint(const Painter &painter) {
     }
 
     const BLFont &face = painter.font(_weight, _size);
-    const double step = painter.line_height(face);
+    const double step = row_height(painter.type());
+    // The ink of a row can reach into the rows next to it.
+    const double bleed = Typeface::bleed(face);
     const BLRgba32 wash = Theme::alpha(Theme::palette().accent, 0.3);
 
     Spot from;
@@ -465,11 +525,11 @@ void TextView::paint(const Painter &painter) {
     // Worked out from the clip rather than tested per row: a captured run holds
     // thousands of them and a repaint only ever shows a screenful.
     const BLRectI &clip = painter.clip();
-    const double above = (clip.y - _box.y) / step;
-    const double below = ((clip.y + clip.h) - _box.y) / step;
+    const double above = (clip.y - _box.y - bleed) / step;
+    const double below = ((clip.y + clip.h) - _box.y + bleed) / step;
 
     const auto first = static_cast<size_t>(std::max(0.0, std::floor(above)));
-    const auto last = std::min(_rows.size(), static_cast<size_t>(std::max(0.0, std::ceil(below))) + 1);
+    const auto last = std::min(_rows.size(), static_cast<size_t>(std::max(0.0, std::ceil(below))));
 
     for (size_t row = first; row < last; ++row) {
         const BLRect where{_box.x, _box.y + (static_cast<double>(row) * step), _box.w, step};

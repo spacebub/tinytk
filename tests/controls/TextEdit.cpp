@@ -10,8 +10,11 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <random>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -2659,5 +2662,194 @@ TEST_F(TextEditTest, InsertIsIgnoredWhileReadOnly) {
 
     EXPECT_EQ(edit->text(), "keep");
     EXPECT_TRUE(calls.texts.empty());
+}
+
+// Colours, washes and marks every third line, and marks what is selected, as a script pane does.
+class Stripes final : public ttk::TextEdit::Decorator {
+public:
+    explicit Stripes(const ttk::TextEdit *edit) : _edit(edit) {}
+
+    void inks(const std::size_t line, const std::string_view text, std::vector<ttk::TextEdit::Ink> &out) override {
+        if (line % 3 == 0 && text.size() > 2) {
+            out.push_back({.from = 1, .to = text.size() - 1, .tone = ttk::Theme::palette().danger});
+        }
+    }
+
+    [[nodiscard]] BLRgba32 wash(const std::size_t line) override {
+        return line % 3 == 1 ? ttk::Theme::palette().dangerSoft : BLRgba32{};
+    }
+
+    [[nodiscard]] BLRgba32 mark(const std::size_t line) override {
+        const ttk::TextEdit::Range range = _edit->selected();
+
+        return range.from != range.to && line >= _edit->line_of(range.from) && line <= _edit->line_of(range.to - 1)
+                       ? ttk::Theme::palette().accent
+                       : BLRgba32{};
+    }
+
+private:
+    const ttk::TextEdit *_edit;
+};
+
+struct Shape {
+    const char *name;
+    bool numbered;
+    bool wrapped;
+    bool bare;
+    bool cog;
+    bool decorated;
+};
+
+// Every way of moving, scrolling, selecting and editing, in random order and several to a frame.
+void act_and_compare(const Shape &shape, const double scale) {
+    tests::Canvas window;
+
+    window.set_scale(scale);
+
+    ttk::TextEdit *edit = controls::mount(
+            window,
+            std::make_unique<ttk::TextEdit>(std::function<void(const std::string &)>{},
+                                            shape.cog ? ttk::TextEdit::Cog::Shown : ttk::TextEdit::Cog::Hidden),
+            BLRect{20, 20.25, 360, 197.6});
+    Stripes stripes(edit);
+
+    edit->numbered(shape.numbered)->wrapped(shape.wrapped)->bare(shape.bare);
+    edit->set_text(ragged_lines(60));
+
+    if (shape.decorated) {
+        edit->decorate(&stripes);
+    }
+
+    ttk::Root &root = window.root();
+
+    root.focus(edit);
+    window.frame();
+
+    std::mt19937 dice(11);
+    const auto roll = [&dice](const int below) { return static_cast<int>(dice() % static_cast<unsigned>(below)); };
+    const std::vector<int> moves = {
+            Code::Left, Code::Right, Code::Up, Code::Down, Code::PageUp, Code::PageDown, Code::Home, Code::End};
+
+    for (int step = 0; step < 120; ++step) {
+        for (int op = 1 + roll(3); op > 0; --op) {
+            switch (roll(9)) {
+                case 0:
+                    root.wheel(roll(2) == 0 ? -1.0 : 1.0, 150, 100);
+                    break;
+                case 1:
+                    root.wheel(0.0, roll(2) == 0 ? -1.0 : 1.0, ttk::Pointer{.x = 150, .y = 100});
+                    break;
+                case 2:
+                    controls::sweep(root, 375, 40 + roll(140), 375, 40 + roll(140));
+                    break;
+                case 3:
+                    controls::sweep(root, 70 + roll(250), 60 + roll(140), 70 + roll(250), 60 + roll(140));
+                    break;
+                case 4:
+                    edit->key(key(Code::Return));
+                    break;
+                case 5:
+                    edit->key(key(roll(2) == 0 ? Code::Backspace : Code::Delete));
+                    break;
+                case 6:
+                    edit->wrote(roll(3) == 0 ? "one\ntwo\nthree" : "g|");
+                    break;
+                case 7:
+                    edit->key(key('z', true, roll(2) == 0));
+                    break;
+                default:
+                    edit->key(key(moves[static_cast<std::size_t>(roll(8))], roll(4) == 0, roll(2) == 0));
+                    break;
+            }
+        }
+
+        window.frame();
+
+        ASSERT_TRUE(window.nearly_matches_full()) << shape.name << ", step " << step << " at scale " << scale;
+    }
+
+    edit->decorate(nullptr);
+}
+
+class TextEditShapes : public controls::Painted, public ::testing::WithParamInterface<Shape> {
+protected:
+    void TearDown() override {
+        tests::Canvas window;
+
+        window.set_scale(1.0);
+        window.frame();
+    }
+};
+
+TEST_P(TextEditShapes, EveryActionMatchesAFullRepaint) {
+    act_and_compare(GetParam(), 1.0);
+}
+
+TEST_P(TextEditShapes, EveryActionMatchesAFullRepaintAtOneAndAQuarter) {
+    act_and_compare(GetParam(), 1.25);
+}
+
+TEST_P(TextEditShapes, EveryActionMatchesAFullRepaintAtOneAndAHalf) {
+    act_and_compare(GetParam(), 1.5);
+}
+
+INSTANTIATE_TEST_SUITE_P(Modes,
+                         TextEditShapes,
+                         ::testing::Values(Shape{"plain", false, false, false, false, false},
+                                           Shape{"numbered", true, false, false, false, false},
+                                           Shape{"wrapped", false, true, false, false, false},
+                                           Shape{"numbered and wrapped", true, true, false, true, false},
+                                           Shape{"bare and decorated", true, false, true, false, true},
+                                           Shape{"wrapped and decorated", true, true, true, false, true}),
+                         [](const auto &made) {
+                             std::string name = made.param.name;
+
+                             std::ranges::replace(name, ' ', '_');
+
+                             return name;
+                         });
+
+TEST_F(TextEditTest, AWheelNotchMovesThePixels) {
+    ttk::TextEdit *edit = focused(numbered_lines(80));
+
+    edit->numbered();
+    canvas.frame();
+    canvas.root().wheel(-1.0, 100, 100);
+
+    EXPECT_LT(canvas.frame(), static_cast<std::size_t>(360 * 120)) << "the whole view was repainted";
+    EXPECT_TRUE(canvas.nearly_matches_full());
+}
+
+TEST_F(TextEditTest, ABrokenLineMovesTheRowsBelow) {
+    ttk::TextEdit *edit = focused(numbered_lines(80));
+
+    edit->numbered();
+    canvas.frame();
+    edit->key(key(Code::Return));
+
+    EXPECT_LT(canvas.frame(), static_cast<std::size_t>(360 * 120)) << "the rows below were repainted";
+    EXPECT_TRUE(canvas.nearly_matches_full());
+}
+
+// A bar over the text, as an application lays one over an editor beside it in the tree.
+TEST_F(TextEditTest, AWidgetOverTheTextStaysPutInAScroll) {
+    auto frame = std::make_unique<ttk::Widget>();
+    ttk::TextEdit *edit = frame->append(std::make_unique<ttk::TextEdit>());
+    auto holder = std::make_unique<controls::Holder>();
+
+    holder->spot = BLRect{120, 80, 60, 24};
+
+    auto over = std::make_unique<ttk::TextEdit>();
+
+    over->set_text("bar");
+    holder->append(std::move(over));
+    frame->append(std::move(holder));
+    controls::mount(canvas, std::move(frame), BOX);
+    edit->set_text(numbered_lines(80));
+    canvas.frame();
+    edit->wheel(-1.0, ttk::Pointer{.x = 40, .y = 40});
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.nearly_matches_full()) << "the widget over the text was moved with it";
 }
 }

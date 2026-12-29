@@ -66,7 +66,15 @@ public:
     //!
     //! A view at the end stays at the end. Otherwise the offset is lowered by `lost`, the height in pixels
     //! removed above the view, so what was on screen stays in place. Does nothing without content.
+    //!
+    //! The whole view is repainted, except for content that \ref Widget::repaints_changes(), whose pixels are moved.
     void refit(Typeface &type, double lost = 0.0);
+
+    //! Moves the painted content down by `dy` pixels, up when negative, and repaints the strip that uncovers.
+    //!
+    //! For content whose drawing moved within its own box, such as a list that lost its first rows. The offset and
+    //! the layout stay as they are.
+    void carry(double dy);
 
     //! Measures the content at the view width, or at its \ref Widget::minWidth when that is wider, clamps the
     //! offset and places the content shifted up by it, at least as tall as the view. Does nothing without
@@ -112,6 +120,9 @@ protected:
 
 private:
     void settle(double offset);
+
+    // Moves the content by `dy` and repaints the thumb, which was painted at `bar` and stays behind.
+    void slide(double dy, const BLRect &bar) const;
 
     [[nodiscard]] BLRect lane() const;
     [[nodiscard]] BLRect thumb() const;

@@ -82,7 +82,7 @@ void TextView_stream(benchmark::State &state) {
     state.SetItemsProcessed(state.iterations() * static_cast<int64_t>(count));
 }
 
-BENCHMARK(TextView_stream)->Arg(20)->Arg(200)->Arg(2000);
+BENCHMARK(TextView_stream)->Arg(1)->Arg(20)->Arg(200)->Arg(2000);
 
 // The same screenful painted again, as a selection or a scroll asks for.
 void TextView_frame_again(benchmark::State &state) {
@@ -98,6 +98,49 @@ void TextView_frame_again(benchmark::State &state) {
 }
 
 BENCHMARK(TextView_frame_again);
+
+// The same run read further up, away from its end, where the rows in view stay put.
+void TextView_stream_behind(benchmark::State &state) {
+    Console console;
+
+    console.flush(CAP);
+    console.canvas.frame();
+
+    for ([[maybe_unused]] const auto step : state) {
+        console.scroll->scroll_to(console.scroll->reach() / 2.0);
+        console.canvas.frame();
+        console.flush(1);
+        benchmark::DoNotOptimize(console.canvas.frame());
+    }
+}
+
+BENCHMARK(TextView_stream_behind);
+
+// A selection dragged down a screenful, a few pixels a frame.
+void TextView_drag_select(benchmark::State &state) {
+    Console console;
+
+    console.flush(CAP);
+    console.canvas.frame();
+
+    ttk::Root &root = console.canvas.ui();
+
+    for ([[maybe_unused]] const auto step : state) {
+        root.motion(200.0, 20.0);
+        root.press(ttk::Pointer{.x = 200.0, .y = 20.0});
+
+        for (int at = 0; at < 64; ++at) {
+            root.motion(200.0 + at, 20.0 + (at * 9.0));
+            benchmark::DoNotOptimize(console.canvas.frame());
+        }
+
+        root.release(ttk::Pointer{.x = 264.0, .y = 587.0});
+    }
+
+    state.SetItemsProcessed(state.iterations() * 64);
+}
+
+BENCHMARK(TextView_drag_select);
 
 // The rows alone: taken in, split and the oldest dropped, with nothing painted.
 void TextView_append(benchmark::State &state) {

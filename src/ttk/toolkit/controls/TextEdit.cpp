@@ -10,6 +10,7 @@
 #include <cmath>
 #include <utility>
 
+#include "ttk/draw/Pixels.h"
 #include "ttk/draw/Theme.h"
 #include "ttk/draw/Typeface.h"
 #include "ttk/system/Text.h"
@@ -667,8 +668,9 @@ void TextEdit::span(size_t &from, size_t &to) const {
 }
 
 void TextEdit::move_to(const size_t offset, const bool selecting, const bool keepGoal) {
-    const size_t wasFrom = std::min({_caret, _anchor, _text.size()});
-    const size_t wasTo = std::min(std::max(_caret, _anchor), _text.size());
+    const size_t wasCaret = std::min(_caret, _text.size());
+    const size_t wasFrom = std::min(wasCaret, _anchor);
+    const size_t wasTo = std::min(std::max(wasCaret, _anchor), _text.size());
     const double wasX = _scrollX;
     const double wasY = _scrollY;
 
@@ -688,10 +690,16 @@ void TextEdit::move_to(const size_t offset, const bool selecting, const bool kee
 
     keep_caret();
 
-    if (_scrollX != wasX || _scrollY != wasY) {
-        invalidate();
+    repaint_scrolled(wasX, wasY);
+
+    // The rows on the side of the anchor look the same when only the caret moves.
+    if (selecting) {
+        const size_t first = std::min(wasCaret, _caret);
+        const size_t last = std::max(wasCaret, _caret);
+
+        invalidate_spans(first, last, first, last);
     } else {
-        invalidate_spans(wasFrom, wasTo, std::min(_caret, _anchor), std::max(_caret, _anchor));
+        invalidate_spans(wasFrom, wasTo, _caret, _caret);
     }
 
     tell_moved();
@@ -756,7 +764,8 @@ void TextEdit::keep_caret() {
 
 void TextEdit::clamp_scroll() {
     _scrollX = std::clamp(_scrollX, 0.0, farthest_x());
-    _scrollY = std::clamp(_scrollY, 0.0, farthest_y());
+    // Whole pixels of the window, so a scroll moves what is on screen instead of repainting it.
+    _scrollY = Pixels::nearest(std::clamp(_scrollY, 0.0, Pixels::floor(farthest_y())));
     tell_scrolled();
 }
 
@@ -862,15 +871,43 @@ void TextEdit::splice(const size_t from, const size_t gone, const std::string &w
         return;
     }
 
-    // When rows moved, every row below the change is repainted, and so when the numbers in the gutter did. A
-    // decorator gets the same, since the colours of a line can follow from the lines above it.
     const size_t top = row_of(_starts[line_of(from)]);
-    const bool shifted = row_count() != rows || (_numbered && line_count() != lines) || _decorator != nullptr;
+    const size_t bottom = row_of(line_end(line_of(from + with.size())));
+    const bool shifted = row_count() != rows || (_numbered && line_count() != lines);
 
-    invalidate_rows(top, shifted ? std::max(rows, row_count()) : row_of(line_end(line_of(from + with.size()))));
+    // The colours a decorator gives a line can follow from the lines above it.
+    if (_decorator != nullptr) {
+        invalidate_rows(top, std::max(rows, row_count()));
+    } else if (shifted) {
+        repaint_spliced(top, bottom, rows);
+    } else {
+        invalidate_rows(top, bottom);
+    }
 
-    if (shifted || farthest_x() != across) {
+    if (shifted || _decorator != nullptr || farthest_x() != across) {
         invalidate_bars();
+    }
+}
+
+// The rows below `bottom` moved with the count of rows, which was `rows`. The numbers beside them did not.
+void TextEdit::repaint_spliced(const size_t top, const size_t bottom, const size_t rows) const {
+    const double dy = (static_cast<double>(row_count()) - static_cast<double>(rows)) * _lineHeight;
+    const double gutter = gutter_width();
+    const double end = view_top() + view_height();
+    const double under = view_top() + (static_cast<double>(bottom + 1) * _lineHeight) - _scrollY;
+    const double from = std::max(view_top(), under - std::max(0.0, dy));
+
+    if (from < end) {
+        slide(BLRect{_box.x + gutter + 1.0, from, _box.w - gutter - 2.0, end - from}, dy);
+    }
+
+    invalidate_rows(top, bottom);
+    invalidate_edges();
+
+    if (_numbered) {
+        const double first = view_top() + (static_cast<double>(top) * _lineHeight) - _scrollY - _bleed;
+
+        invalidate(BLRect{_box.x, first, gutter + 1.0, _box.y + _box.h - first}, _box);
     }
 }
 
@@ -1110,25 +1147,8 @@ void TextEdit::paint(const Painter &painter) {
         paint_marks(painter, first, last);
     }
 
-    if (const double reach = farthest_y(); reach > 0.0) {
-        const double whole = static_cast<double>(row_count()) * _lineHeight;
-        const double tall = std::max(24.0, view_height() * view_height() / whole);
-        const double y = view_top() + ((view_height() - tall) * (_scrollY / reach));
-
-        painter.round(BLRect{_box.x + _box.w - Theme::lane + 3.0, y, 4.0, tall},
-                      2.0,
-                      Theme::alpha(palette.muted, _thumbDrag ? 0.7 : 0.4));
-    }
-
-    if (const double reach = farthest_x(); reach > 0.0) {
-        const double room = text_width();
-        const double whole = room + reach;
-        const double wide = std::max(24.0, room * room / whole);
-        const double x = text_left() + ((room - wide) * (_scrollX / reach));
-
-        painter.round(
-                BLRect{x, _box.y + _box.h - 7.0, wide, 4.0}, 2.0, Theme::alpha(palette.muted, _railDrag ? 0.7 : 0.4));
-    }
+    painter.round(thumb(_scrollY), 2.0, Theme::alpha(palette.muted, _thumbDrag ? 0.7 : 0.4));
+    painter.round(rail(_scrollX), 2.0, Theme::alpha(palette.muted, _railDrag ? 0.7 : 0.4));
 
     painter.pop();
 
@@ -1218,7 +1238,7 @@ bool TextEdit::press(const Pointer &at) {
         _grabAt = at.y;
         _grabScroll = _scrollY;
 
-        invalidate();
+        invalidate(thumb(_scrollY));
 
         return true;
     }
@@ -1228,7 +1248,7 @@ bool TextEdit::press(const Pointer &at) {
         _grabAt = at.x;
         _grabScroll = _scrollX;
 
-        invalidate();
+        invalidate(rail(_scrollX));
 
         return true;
     }
@@ -1273,20 +1293,22 @@ bool TextEdit::press(const Pointer &at) {
 void TextEdit::drag(const Pointer &at) {
     if (_thumbDrag) {
         const double whole = static_cast<double>(row_count()) * _lineHeight;
+        const double was = _scrollY;
 
         _scrollY = _grabScroll + ((at.y - _grabAt) * whole / std::max(1.0, view_height()));
         clamp_scroll();
-        invalidate();
+        repaint_scrolled(_scrollX, was);
 
         return;
     }
 
     if (_railDrag) {
         const double room = text_width();
+        const double was = _scrollX;
 
         _scrollX = _grabScroll + ((at.x - _grabAt) * (room + farthest_x()) / std::max(1.0, room));
         clamp_scroll();
-        invalidate();
+        repaint_scrolled(was, _scrollY);
 
         return;
     }
@@ -1301,7 +1323,8 @@ void TextEdit::release(const Pointer & /*at*/) {
         _thumbDrag = false;
         _railDrag = false;
 
-        invalidate();
+        invalidate(thumb(_scrollY));
+        invalidate(rail(_scrollX));
     }
 }
 
@@ -1315,9 +1338,11 @@ bool TextEdit::wheel(const double steps, const Pointer &at) {
         return false;
     }
 
+    const double was = _scrollY;
+
     _scrollY -= steps * 3.0 * _lineHeight;
     clamp_scroll();
-    invalidate();
+    repaint_scrolled(_scrollX, was);
 
     return true;
 }
@@ -1327,9 +1352,11 @@ bool TextEdit::wheel_sideways(const double steps, const Pointer & /*at*/) {
         return false;
     }
 
+    const double was = _scrollX;
+
     _scrollX += steps * 3.0 * _charWidth;
     clamp_scroll();
-    invalidate();
+    repaint_scrolled(was, _scrollY);
 
     return true;
 }
@@ -1536,10 +1563,12 @@ void TextEdit::invalidate_rows(const size_t first, const size_t last) const {
 // From the first row of its line, which carries the number the gutter marks for the caret. Spans that touch
 // go as one band.
 void TextEdit::invalidate_spans(const size_t from, const size_t to, const size_t nextFrom, const size_t nextTo) const {
+    // A decorator can mark every row of the line a selection ends in.
+    const auto reach = [this](const size_t at) { return row_of(_decorator != nullptr ? line_end(line_of(at)) : at); };
     const size_t first = row_of(_starts[line_of(from)]);
-    const size_t last = row_of(to);
+    const size_t last = reach(to);
     const size_t nextFirst = row_of(_starts[line_of(nextFrom)]);
-    const size_t nextLast = row_of(nextTo);
+    const size_t nextLast = reach(nextTo);
 
     if (std::max(first, nextFirst) <= std::min(last, nextLast) + 1) {
         invalidate_rows(std::min(first, nextFirst), std::max(last, nextLast));
@@ -1549,6 +1578,80 @@ void TextEdit::invalidate_spans(const size_t from, const size_t to, const size_t
 
     invalidate_rows(first, last);
     invalidate_rows(nextFirst, nextLast);
+}
+
+// Rows show in the padding only while they also reach into the view, so it is repainted rather than moved.
+void TextEdit::invalidate_edges() const {
+    const double end = view_top() + view_height();
+
+    invalidate(BLRect{_box.x, _box.y, _box.w, PAD_Y + _bleed}, _box);
+    invalidate(BLRect{_box.x, end - _bleed, _box.w, _box.y + _box.h - end + _bleed}, _box);
+}
+
+BLRect TextEdit::thumb(const double scrollY) const {
+    const double reach = farthest_y();
+
+    if (reach <= 0.0) {
+        return {};
+    }
+
+    const double whole = static_cast<double>(row_count()) * _lineHeight;
+    const double tall = std::max(24.0, view_height() * view_height() / whole);
+
+    return BLRect{
+            _box.x + _box.w - Theme::lane + 3.0, view_top() + ((view_height() - tall) * (scrollY / reach)), 4.0, tall};
+}
+
+BLRect TextEdit::rail(const double scrollX) const {
+    const double reach = farthest_x();
+
+    if (reach <= 0.0) {
+        return {};
+    }
+
+    const double room = text_width();
+    const double wide = std::max(24.0, room * room / (room + reach));
+
+    return BLRect{text_left() + ((room - wide) * (scrollX / reach)), _box.y + _box.h - 7.0, wide, 4.0};
+}
+
+void TextEdit::slide(const BLRect &region, const double dy) const {
+    shift(region, dy);
+
+    if (_cog != nullptr) {
+        const BLRect cog = _cog->drawn();
+
+        invalidate(BLRect{cog.x, cog.y + dy, cog.w, cog.h}, region);
+        _cog->invalidate();
+    }
+}
+
+void TextEdit::repaint_scrolled(const double wasX, const double wasY) const {
+    if (_scrollX != wasX) {
+        if (_scrollY != wasY) {
+            invalidate();
+        } else {
+            invalidate(text_clip(gutter_width()));
+        }
+
+        return;
+    }
+
+    const double dy = wasY - _scrollY;
+
+    if (dy == 0.0) {
+        return;
+    }
+
+    const BLRect view{_box.x + 1.0, view_top(), _box.w - 2.0, view_height()};
+    const BLRect was = thumb(wasY);
+
+    slide(view, dy);
+    invalidate_edges();
+
+    // The thumb stays behind when the rows move.
+    invalidate(BLRect{was.x, was.y + dy, was.w, was.h}, view);
+    invalidate(thumb(_scrollY));
 }
 
 void TextEdit::invalidate_bars() const {

@@ -737,11 +737,23 @@ TEST_F(Rooted, ShiftIsRefusedUnderEveryLayerAboveThePage) {
 
 TEST_F(Rooted, ShiftOnALayerIgnoresTheLayersBelowIt) {
     tests::mount(root.layer(ttk::Root::DIALOGS), {0, 0, 100, 100}, tests::fonts(), "dialog");
-    const tests::Probe *menu = popup({0, 0, 100, 100}, "menu");
-    tests::Probe *sibling = popup({10, 10, 20, 20}, "sibling");
+    popup({10, 10, 20, 20}, "earlier");
 
-    EXPECT_TRUE(root.shift(menu, {0, 0, 50, 50}, 2)) << "the dialog below or a sibling refused the move";
-    EXPECT_NE(sibling, nullptr);
+    const tests::Probe *menu = popup({0, 0, 100, 100}, "menu");
+
+    EXPECT_TRUE(root.shift(menu, {0, 0, 50, 50}, 2)) << "the dialog below or an earlier sibling refused the move";
+}
+
+TEST_F(Rooted, ShiftIsRefusedUnderALaterSibling) {
+    const tests::Probe *menu = popup({0, 0, 100, 100}, "menu");
+    tests::Probe *over = popup({10, 10, 20, 20}, "over");
+
+    EXPECT_FALSE(root.shift(menu, {0, 0, 50, 50}, 2)) << "the widget painted over the region was moved with it";
+    EXPECT_TRUE(root.shift(menu, {40, 40, 50, 50}, 2)) << "a sibling beside the region refused the move";
+
+    over->set_visible(false);
+
+    EXPECT_TRUE(root.shift(menu, {0, 0, 50, 50}, 2)) << "a hidden sibling refused the move";
 }
 
 TEST_F(Rooted, ShiftOnALayerIsRefusedUnderALayerAbove) {

@@ -7,8 +7,10 @@
  *	spacebub <spacebubs@proton.me>
  */
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <memory>
+#include <random>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,6 +23,7 @@
 #include "ttk/draw/Typeface.h"
 #include "ttk/toolkit/Event.h"
 #include "ttk/toolkit/controls/TextView.h"
+#include "ttk/toolkit/layout/Scroll.h"
 
 namespace {
 using controls::key;
@@ -42,7 +45,7 @@ protected:
 
         ttk::Typeface &type = tests::fonts();
 
-        rh = type.line_height(type.at(ttk::Typeface::mono, ttk::Theme::fontSmall));
+        rh = std::round(type.line_height(type.at(ttk::Typeface::mono, ttk::Theme::fontSmall)));
     }
 
     ttk::TextView *make(std::vector<std::string> rows = {}, const BLRect &spot = BOX) {
@@ -327,7 +330,7 @@ TEST_F(TextViewTest, DropRowsIsIgnoredForARun) {
     EXPECT_EQ(view->rows(), 3U);
 }
 
-TEST_F(TextViewTest, RowHeightIsTheLineHeightOfTheFace) {
+TEST_F(TextViewTest, RowHeightIsTheLineHeightOfTheFaceInWholePixels) {
     ttk::TextView view;
     ttk::Typeface &type = tests::fonts();
 
@@ -335,7 +338,7 @@ TEST_F(TextViewTest, RowHeightIsTheLineHeightOfTheFace) {
 
     view.face(ttk::Typeface::regular, ttk::Theme::fontLarge);
 
-    EXPECT_DOUBLE_EQ(view.row_height(type), type.line_height(type.at(400, ttk::Theme::fontLarge)));
+    EXPECT_DOUBLE_EQ(view.row_height(type), std::round(type.line_height(type.at(400, ttk::Theme::fontLarge))));
 }
 
 TEST_F(TextViewTest, NaturalHeightIsEveryRow) {
@@ -691,5 +694,180 @@ TEST_F(TextViewTest, PartialRepaintsMatchAFullOne) {
     canvas.frame();
 
     EXPECT_TRUE(canvas.matches_full());
+}
+
+constexpr std::size_t WINDOW = 400UL * 240UL;
+
+// A console: a view in a scroller, its rows fed and dropped as a run of output does it.
+struct Console {
+    ttk::Scroll *scroll = nullptr;
+    ttk::TextView *view = nullptr;
+    int next = 0;
+
+    explicit Console(tests::Canvas &canvas, const BLRect &spot = BOX) {
+        auto held = std::make_unique<ttk::Scroll>();
+
+        view = static_cast<ttk::TextView *>(held->hold(std::make_unique<ttk::TextView>()));
+        scroll = controls::mount(canvas, std::move(held), spot);
+    }
+
+    void feed(const int lines, const std::size_t cap) {
+        std::string text;
+
+        for (int at = 0; at < lines; ++at) {
+            text += "| line " + std::to_string(next) + " " + std::string(static_cast<std::size_t>(next % 23), 'g')
+                    + "\n";
+            ++next;
+        }
+
+        view->append(text);
+        trim(cap);
+    }
+
+    void trim(const std::size_t cap) {
+        ttk::Typeface &type = tests::fonts();
+        const std::size_t over = view->rows() > cap ? view->rows() - cap : 0;
+
+        view->drop_rows(over);
+        scroll->refit(type, static_cast<double>(over) * view->row_height(type));
+    }
+};
+
+TEST_F(TextViewTest, AStreamAtItsEndMovesPixelsAndPaintsOnlyWhatIsNew) {
+    Console console(canvas);
+
+    console.feed(60, 60);
+    canvas.frame();
+    ASSERT_TRUE(console.scroll->at_end());
+
+    // Past the cap from the first, so each batch drops as many rows as it adds.
+    for (int batch = 0; batch < 6; ++batch) {
+        console.feed(2, 60);
+
+        EXPECT_LT(canvas.frame(), static_cast<std::size_t>(360 * 100)) << "batch " << batch;
+        EXPECT_TRUE(canvas.nearly_matches_full()) << "batch " << batch;
+        EXPECT_TRUE(console.scroll->at_end());
+    }
+}
+
+TEST_F(TextViewTest, AppendAfterDroppingAnOpenRowStartsANewOne) {
+    ttk::TextView view;
+
+    view.append("open");
+    view.drop_rows(1);
+    view.append("next");
+
+    EXPECT_EQ(view.rows(), 1U);
+
+    view.set_run("a run");
+    view.append("after it");
+
+    EXPECT_EQ(view.rows(), 1U);
+}
+
+TEST_F(TextViewTest, AStreamReadFurtherUpStaysInPlace) {
+    Console console(canvas);
+
+    console.feed(100, 100);
+    console.scroll->scroll_to(30.0 * rh);
+    canvas.frame();
+
+    const std::vector<std::uint32_t> before = controls::pixels_in(canvas, BLRectI{20, 20, 340, 200});
+
+    console.feed(3, 100);
+    canvas.frame();
+
+    EXPECT_EQ(controls::pixels_in(canvas, BLRectI{20, 20, 340, 200}), before);
+    EXPECT_TRUE(canvas.nearly_matches_full());
+}
+
+TEST_F(TextViewTest, StreamingScrollingAndSelectingMatchAFullRepaint) {
+    for (const double scale : {1.0, 1.25, 1.5, 2.0}) {
+        tests::Canvas window;
+
+        window.set_scale(scale);
+
+        Console console(window, BLRect{20, 20.5, 360, 190.3});
+        std::mt19937 dice(7);
+        const auto roll = [&dice](const int below) { return static_cast<int>(dice() % static_cast<unsigned>(below)); };
+
+        for (int step = 0; step < 90; ++step) {
+            for (int op = 1 + roll(3); op > 0; --op) {
+                switch (roll(7)) {
+                    case 0:
+                    case 1:
+                        console.feed(1 + roll(5), 40);
+                        break;
+                    case 2:
+                        console.view->append("part ");
+                        console.trim(40);
+                        break;
+                    case 3:
+                        console.view->append("\rover");
+                        break;
+                    case 4:
+                        console.scroll->scroll_to(roll(2) == 0 ? console.scroll->reach() : roll(300));
+                        break;
+                    case 5:
+                        controls::sweep(window.root(), 30 + roll(200), 25 + roll(170), 30 + roll(200), 25 + roll(170));
+                        break;
+                    default:
+                        console.view->drop_rows(static_cast<std::size_t>(roll(3)));
+                        console.scroll->refit(tests::fonts());
+                        break;
+                }
+            }
+
+            window.frame();
+
+            ASSERT_TRUE(window.nearly_matches_full()) << "step " << step << " at scale " << scale;
+        }
+    }
+
+    canvas.set_scale(1.0);
+    canvas.full();
+}
+
+TEST_F(TextViewTest, ReplacingTheContentBeforeARefitRepaintsAll) {
+    Console console(canvas);
+
+    console.feed(50, 50);
+    canvas.frame();
+    console.view->set_rows({"one", "two"});
+    console.scroll->refit(tests::fonts());
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.matches_full());
+
+    console.view->set_run("a run that is folded at the width of the view and takes the place of the rows");
+    console.scroll->refit(tests::fonts());
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.matches_full());
+
+    console.view->append("rows again");
+    console.scroll->refit(tests::fonts());
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.matches_full());
+}
+
+TEST_F(TextViewTest, ADragRepaintsOnlyTheRowsItCrosses) {
+    std::vector<std::string> rows(12, "some words in a row");
+    const ttk::TextView *view = make(std::move(rows));
+
+    canvas.root().motion(30, at(view, 1, "").y);
+    canvas.root().press(ttk::Pointer{.x = 30, .y = at(view, 1, "").y});
+    canvas.root().motion(60, at(view, 8, "").y);
+    canvas.frame();
+    canvas.root().motion(60, at(view, 9, "").y);
+
+    EXPECT_LT(canvas.frame(), WINDOW / 4);
+    EXPECT_TRUE(canvas.nearly_matches_full());
+
+    canvas.root().motion(60, at(view, 0, "").y);
+    canvas.frame();
+
+    EXPECT_TRUE(canvas.nearly_matches_full()) << "the drag turned over the anchor";
 }
 }

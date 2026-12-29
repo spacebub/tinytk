@@ -61,10 +61,13 @@ public:
     //! The selection moves up with the rows it was on, and an end of it that was on a removed row moves to the
     //! start of the first row. Does nothing while a run from \ref set_run() is held, since its rows are folded
     //! again at each layout.
+    //!
+    //! In a \ref Scroll the pixels of the rows that stay are moved, so \ref ink() must give a row the same colour at
+    //! the index it moves to.
     void drop_rows(size_t count);
 
-    //! Returns the height of one row in pixels, which is the line height of the face. A caller that drops
-    //! rows from a scrolled view uses it to know how far the remaining rows moved up.
+    //! Returns the height of one row, which is the line height of the face rounded to whole pixels of the window. A
+    //! caller that drops rows from a scrolled view uses it to know how far the remaining rows moved up.
     [[nodiscard]] double row_height(Typeface &type) const;
 
     //! Replaces the content with the single run of text `run`, folded into rows at the width the view is
@@ -135,6 +138,9 @@ public:
     //! Returns false, so Return and Space never press the view and drop its selection.
     [[nodiscard]] bool activates() const override { return false; }
 
+    //! Returns true, as each change repaints the rows it touched.
+    [[nodiscard]] bool repaints_changes() const override { return true; }
+
     //! Called when the view loses keyboard focus. Clears the selection.
     void lost_focus() override;
 
@@ -154,6 +160,9 @@ private:
     void clamp();
 
     void move_to(const Spot &where, bool selecting);
+
+    // Repaints the rows from `first` to `last`, or all of them when their places are not known.
+    void invalidate_rows(size_t first, size_t last) const;
 
     std::vector<std::string> _rows;
 

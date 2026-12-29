@@ -100,6 +100,9 @@ public:
         //! Asked for each row being repainted, with `row` the text area of that row: from the left edge of the
         //! text, unscrolled, across the width the text has, and one row tall. The wash is drawn before it, and
         //! the caret row's tint, the selection and the caret after it. Returning false draws the text as usual.
+        //!
+        //! A scroll moves the pixels of the row, so round a position in it with \ref Pixels::nearest(). Rounding to
+        //! whole logical pixels draws it elsewhere on a scaled display once the row is painted again.
         virtual bool draw(size_t /*line*/, const Painter & /*painter*/, const BLRect & /*row*/) { return false; }
     };
 
@@ -365,6 +368,16 @@ private:
     void invalidate_rows(size_t first, size_t last) const;
     void invalidate_spans(size_t from, size_t to, size_t nextFrom, size_t nextTo) const;
     void invalidate_bars() const;
+    void invalidate_edges() const;
+
+    // The thumbs as painted at a scroll, empty while everything fits that way.
+    [[nodiscard]] BLRect thumb(double scrollY) const;
+    [[nodiscard]] BLRect rail(double scrollX) const;
+
+    // Moves the pixels of `region`, in the view, down by `dy`, all but the settings button over them.
+    void slide(const BLRect &region, double dy) const;
+    void repaint_scrolled(double wasX, double wasY) const;
+    void repaint_spliced(size_t top, size_t bottom, size_t rows) const;
 
     void move_to(size_t offset, bool selecting, bool keepGoal = false);
     void keep_caret();

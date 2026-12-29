@@ -49,6 +49,12 @@ double nearest(const double at) {
     return std::floor(exact(at * scale) + 0.5) / scale;
 }
 
+double floor(const double at) {
+    const double scale = Pixels::scale();
+
+    return std::floor(exact(at * scale)) / scale;
+}
+
 void Window::enter() {
     _on = on_grid(_context.final_transform(), Pixels::scale());
 

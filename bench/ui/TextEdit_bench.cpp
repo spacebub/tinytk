@@ -19,6 +19,7 @@
 #include "support/Canvas.h"
 #include "support/Fixtures.h"
 #include "ttk/draw/Theme.h"
+#include "ttk/toolkit/Event.h"
 #include "ttk/toolkit/controls/TextEdit.h"
 
 namespace {
@@ -213,4 +214,148 @@ void TextEdit_type_long(benchmark::State &state) {
 }
 
 BENCHMARK(TextEdit_type_long)->Arg(0)->Arg(1);
+
+// An editor of 2000 numbered lines with focus, plain or decorated, for what a person does in one.
+struct Desk {
+    bench::Canvas canvas{1280, 800};
+    Highlighter highlighter;
+    ttk::TextEdit *edit = nullptr;
+    std::size_t painted = 0;
+    std::size_t frames = 0;
+
+    explicit Desk(const bool decorated) {
+        edit = bench::mount(canvas, std::make_unique<ttk::TextEdit>(), 960.0, 640.0);
+        edit->numbered();
+        edit->set_text(lines_of(2000));
+
+        if (decorated) {
+            edit->decorate(&highlighter);
+        }
+
+        canvas.ui().focus(edit);
+        canvas.full();
+    }
+
+    void frame() {
+        painted += canvas.frame();
+        ++frames;
+    }
+
+    void report(benchmark::State &state) const {
+        state.SetItemsProcessed(static_cast<int64_t>(frames));
+        state.counters["px_per_frame"] = static_cast<double>(painted) / static_cast<double>(frames);
+    }
+};
+
+// Sixteen notches of the wheel down and back up, a frame each.
+void TextEdit_wheel(benchmark::State &state) {
+    Desk desk(state.range(0) != 0);
+
+    for ([[maybe_unused]] const auto step : state) {
+        for (int notch = 0; notch < 32; ++notch) {
+            desk.canvas.ui().wheel(notch < 16 ? -1.0 : 1.0, 400.0, 300.0);
+            desk.frame();
+        }
+    }
+
+    desk.report(state);
+}
+
+BENCHMARK(TextEdit_wheel)->Arg(0)->Arg(1);
+
+// The bar dragged down a pixel a frame, and back.
+void TextEdit_drag_bar(benchmark::State &state) {
+    Desk desk(false);
+    ttk::Root &root = desk.canvas.ui();
+
+    root.motion(954.0, 12.0);
+    root.press(ttk::Pointer{.x = 954.0, .y = 12.0});
+
+    for ([[maybe_unused]] const auto step : state) {
+        for (int at = 0; at < 32; ++at) {
+            root.motion(954.0, 12.0 + (at < 16 ? at : 32 - at));
+            desk.frame();
+        }
+    }
+
+    desk.report(state);
+}
+
+BENCHMARK(TextEdit_drag_bar);
+
+// A selection dragged down a screenful, a few pixels a frame.
+void TextEdit_drag_select(benchmark::State &state) {
+    Desk desk(state.range(0) != 0);
+    ttk::Root &root = desk.canvas.ui();
+
+    for ([[maybe_unused]] const auto step : state) {
+        root.motion(200.0, 20.0);
+        root.press(ttk::Pointer{.x = 200.0, .y = 20.0});
+
+        for (int at = 0; at < 64; ++at) {
+            root.motion(200.0 + at, 20.0 + (at * 9.0));
+            desk.frame();
+        }
+
+        root.release(ttk::Pointer{.x = 264.0, .y = 587.0});
+    }
+
+    desk.report(state);
+}
+
+BENCHMARK(TextEdit_drag_select)->Arg(0)->Arg(1);
+
+// The caret walked down past the bottom of the view, so each step scrolls a row, and back to the top.
+void TextEdit_caret_scroll(benchmark::State &state) {
+    Desk desk(false);
+
+    for ([[maybe_unused]] const auto step : state) {
+        for (int at = 0; at < 128; ++at) {
+            desk.canvas.ui().key(ttk::Key{.code = at < 64 ? ttk::Code::Down : ttk::Code::Up});
+            desk.frame();
+        }
+    }
+
+    desk.report(state);
+}
+
+BENCHMARK(TextEdit_caret_scroll);
+
+// A line broken near the top of the view and joined again, which moves every row below it.
+void TextEdit_break_line(benchmark::State &state) {
+    Desk desk(state.range(0) != 0);
+
+    desk.edit->go_to(4);
+    desk.frame();
+
+    for ([[maybe_unused]] const auto step : state) {
+        desk.canvas.ui().key(ttk::Key{.code = ttk::Code::Return});
+        desk.frame();
+        desk.canvas.ui().key(ttk::Key{.code = ttk::Code::Backspace});
+        desk.frame();
+    }
+
+    desk.report(state);
+}
+
+BENCHMARK(TextEdit_break_line)->Arg(0)->Arg(1);
+
+// A letter typed and rubbed out near the top of a coloured view.
+void TextEdit_type_decorated(benchmark::State &state) {
+    Desk desk(true);
+
+    desk.edit->go_to(4);
+    desk.frame();
+
+    for ([[maybe_unused]] const auto step : state) {
+        desk.canvas.ui().wrote("x");
+        desk.frame();
+        desk.canvas.ui().key(ttk::Key{.code = ttk::Code::Backspace});
+        desk.frame();
+    }
+
+    desk.report(state);
+}
+
+BENCHMARK(TextEdit_type_decorated);
 }

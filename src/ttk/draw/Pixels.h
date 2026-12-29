@@ -38,6 +38,9 @@ inline void set_scale(const double scale) {
 //! dropped first. Use it for a position a widget rounds itself, such as the corner of a sheet it blits.
 [[nodiscard]] double nearest(double at);
 
+//! Returns `at` logical pixels moved down to a whole pixel of the window at the display scale.
+[[nodiscard]] double floor(double at);
+
 //! While alive, makes a context that is on the grid at a scale other than 1 draw in pixels of the window.
 //!
 //! A context is on the grid while its transform is the display scale and a translation, as for any widget in a
